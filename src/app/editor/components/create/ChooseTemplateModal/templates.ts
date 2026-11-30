@@ -18,6 +18,7 @@ import UnscrambleWordsBg from "@/assets/images/unscramble_words_template_bg.png"
 import TrueFalseBg from "@/assets/images/true_false_template_bg.png";
 import TextBg from "@/assets/images/text_template_bg.png";
 import MatchBg from "@/assets/images/match_template_bg.png";
+import MiniGamesBg from "@/assets/images/mini_games_template_bg.png";
 import TestBg from "@/assets/images/test_template_bg.png";
 import FreeFormBg from "@/assets/images/free_form_template_bg.png";
 import IntTemplateBg from "@/assets/images/int_template_bg.png";
@@ -206,7 +207,7 @@ export const templates: TTemplate[] = [
     descriptionKey: "templates.miniGamesDesc",
     descriptionDefault:
       "Flash cards, memory, колесо, hangman, wordsearch — один контент, разные игры",
-    bgImage: MatchBg,
+    bgImage: MiniGamesBg,
   },
   {
     type: "free-input-form",

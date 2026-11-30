@@ -331,6 +331,25 @@ export const EditorAiAssistModal: FC<TProps> = ({
         setLimitRemaining(refined.aiLimit.remaining);
       }
 
+      if (refined.refused) {
+        const remaining =
+          typeof refined?.aiLimit?.remaining === "number"
+            ? refined.aiLimit.remaining
+            : limitRemaining;
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: makeId(),
+            role: "assistant",
+            content: `${refined.assistantMessage || ""}\n\n${formatAiAvailableLimit(
+              remaining,
+              "generate_lesson",
+            )}`.trim(),
+          },
+        ]);
+        return;
+      }
+
       // Save state BEFORE apply so we can roll back
       setHistory((prev) =>
         pushHistoryEntry(lessonId, prev, {
