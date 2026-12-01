@@ -280,7 +280,7 @@ export const MatchWordColumn: FC<TProps> = ({
                   </Card>
                 );
               })}
-              {column.words.length < 10 && (
+              {column.words.length < 20 && (
                 <Card className="mt-4">
                   <Button
                     variant="light"

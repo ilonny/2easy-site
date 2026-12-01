@@ -822,6 +822,7 @@
     "enterTaskText": "Введите текст задания",
     "preview": "Превью",
     "uploadImagesUpTo12": "Загрузите изображения (до 12 шт)",
+    "uploadImagesUpTo": "Загрузите изображения (до {{count}} шт)",
     "carousel": "карусель",
     "twoColumns": "две колонки",
     "threeColumns": "три колонки",

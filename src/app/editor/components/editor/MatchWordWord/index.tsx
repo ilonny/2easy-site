@@ -250,7 +250,7 @@ export const MatchWordWord: FC<TProps> = ({
           );
         })}
       </div>
-      {data.matches?.length < 10 && (
+      {data.matches?.length < 20 && (
         <div className="flex justify-center">
           <Button
             variant="light"

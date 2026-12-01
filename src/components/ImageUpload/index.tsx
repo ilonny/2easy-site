@@ -107,7 +107,19 @@ export const ImageUpload: FC<TProps> = ({
     }));
 
     if (isMultiple) {
-      setImages([...images, ...newImages] as never[]);
+      const room = Math.max(0, maxNumber - images.length);
+      const accepted = newImages.slice(0, room);
+      if (accepted.length < newImages.length) {
+        toast.error(i18n.t("editor.tooManyImages", { max: maxNumber }));
+      }
+      if (!accepted.length) {
+        onOpenChange();
+        setSelectedUrls([]);
+        setSearchResults([]);
+        setSearchQuery("");
+        return;
+      }
+      setImages([...images, ...accepted] as never[]);
     } else {
       setImages(newImages as never[]);
     }

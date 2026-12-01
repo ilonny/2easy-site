@@ -206,11 +206,16 @@ export const MatchWordImage: FC<TProps> = ({
         </div>
         <div className="w-full md:w-1/2 md:pl-2 min-w-0">
           <p className="font-light mb-2">
-            <T k="editor.uploadImagesUpTo12" />
+            <T
+              k="editor.uploadImagesUpTo"
+              values={{ count: 20 }}
+              defaultText="Загрузите изображения (до {{count}} шт)"
+            />
           </p>
           <ImageUpload
             key={`img-upload-${images.length}`}
             isMultiple
+            maxNumber={20}
             images={images}
             setImages={setImages}
             onlyPlaceholder

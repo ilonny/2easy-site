@@ -820,6 +820,7 @@
     "enterTaskText": "Enter task text",
     "preview": "Preview",
     "uploadImagesUpTo12": "Upload images (up to 12)",
+    "uploadImagesUpTo": "Upload images (up to {{count}})",
     "carousel": "carousel",
     "twoColumns": "two columns",
     "threeColumns": "three columns",
