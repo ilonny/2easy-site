@@ -4,7 +4,7 @@ export const tariffs = [
     color: "#D2FF88",
     id: 2,
     price: 990,
-    desc: "/ месяц",
+    desc: "/ в месяц",
     type: "month",
   },
   {
@@ -13,7 +13,7 @@ export const tariffs = [
     id: 4,
     price: 2490,
     oldPrice: 2970,
-    desc: "/ 3 месяца",
+    desc: "/ каждые 3 месяца",
     type: "3month",
   },
   {
@@ -22,7 +22,7 @@ export const tariffs = [
     id: 3,
     price: 8890,
     oldPrice: 11880,
-    desc: "/ год",
+    desc: "/ в год",
     type: "year",
   },
 ];
