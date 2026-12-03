@@ -346,9 +346,6 @@ const FlashCardsAll: FC<Omit<TProps, "layout">> = ({
 
   return (
     <div className={styles.flashStage}>
-      <div className={styles.score}>
-        {t("editor.miniGameCardCount", { total: items.length })}
-      </div>
       <div className={styles.flashAllGrid}>
         {order.map((id) => {
           const item = byId.get(id);
