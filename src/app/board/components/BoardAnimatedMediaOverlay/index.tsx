@@ -1,6 +1,9 @@
 "use client";
 
-import { sceneCoordsToViewportCoords } from "@excalidraw/excalidraw";
+import {
+  CaptureUpdateAction,
+  sceneCoordsToViewportCoords,
+} from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import {
   FC,
@@ -20,7 +23,6 @@ type TAnimatedItem = {
   width: number;
   height: number;
   angle: number;
-  opacity: number;
 };
 
 type TProps = {
@@ -51,9 +53,9 @@ const isAnimatedElement = (
 
 /**
  * Excalidraw paints GIFs/animated WebP as a still first frame on the canvas.
- * This layer mirrors those image elements with real <img> tags so the browser
- * can animate them (Holst-like). pointer-events:none keeps selection/drag on
- * the Excalidraw image underneath.
+ * Animated elements are stored with opacity 0; this layer renders the real
+ * <img> (dataURL or boardMediaUrl from shared cache) so only the playing
+ * animation is visible.
  */
 export const BoardAnimatedMediaOverlay: FC<TProps> = ({
   api,
@@ -62,6 +64,7 @@ export const BoardAnimatedMediaOverlay: FC<TProps> = ({
   const [host, setHost] = useState<HTMLElement | null>(null);
   const [items, setItems] = useState<TAnimatedItem[]>([]);
   const rafRef = useRef(0);
+  const hidingRef = useRef(false);
 
   useEffect(() => {
     if (!api || !containerRef.current) {
@@ -90,6 +93,50 @@ export const BoardAnimatedMediaOverlay: FC<TProps> = ({
       return next;
     };
 
+    const hideCanvasStills = () => {
+      if (hidingRef.current) return;
+      const files = api.getFiles() as Record<
+        string,
+        { mimeType?: string } | undefined
+      >;
+      const elements = api.getSceneElementsIncludingDeleted();
+      let changed = false;
+      const next = elements.map((element) => {
+        if (element.type !== "image" || element.isDeleted || !element.fileId) {
+          return element;
+        }
+        const file = files[String(element.fileId)];
+        if (!isAnimatedElement(element, file?.mimeType)) {
+          return element;
+        }
+        if (element.opacity === 0 && element.customData?.boardAnimated === true) {
+          return element;
+        }
+        changed = true;
+        return {
+          ...element,
+          opacity: 0,
+          customData: {
+            ...(element.customData || {}),
+            boardAnimated: true,
+          },
+        };
+      });
+      if (!changed) return;
+      hidingRef.current = true;
+      try {
+        api.updateScene({
+          elements: next,
+          captureUpdate: CaptureUpdateAction.NEVER,
+        });
+      } finally {
+        // Allow a later pass if new animated elements arrive.
+        window.setTimeout(() => {
+          hidingRef.current = false;
+        }, 0);
+      }
+    };
+
     const sync = () => {
       if (cancelled) {
         return;
@@ -99,6 +146,8 @@ export const BoardAnimatedMediaOverlay: FC<TProps> = ({
         return;
       }
       setHost((current) => (current === nextHost ? current : nextHost));
+
+      hideCanvasStills();
 
       const hostRect = nextHost.getBoundingClientRect();
       const appState = api.getAppState();
@@ -117,8 +166,13 @@ export const BoardAnimatedMediaOverlay: FC<TProps> = ({
         if (!isAnimatedElement(element, file?.mimeType)) {
           continue;
         }
-        const dataURL = file?.dataURL;
-        if (!dataURL) {
+        const mediaUrl =
+          typeof element.customData?.boardMediaUrl === "string"
+            ? element.customData.boardMediaUrl
+            : "";
+        const dataURL = file?.dataURL || "";
+        const src = dataURL || mediaUrl;
+        if (!src) {
           continue;
         }
 
@@ -129,13 +183,12 @@ export const BoardAnimatedMediaOverlay: FC<TProps> = ({
 
         nextItems.push({
           id: element.id,
-          src: dataURL,
+          src,
           left: x - hostRect.left,
           top: y - hostRect.top,
           width: element.width * zoom,
           height: element.height * zoom,
           angle: Number(element.angle) || 0,
-          opacity: (element.opacity ?? 100) / 100,
         });
       }
 
@@ -151,8 +204,7 @@ export const BoardAnimatedMediaOverlay: FC<TProps> = ({
               item.top === next.top &&
               item.width === next.width &&
               item.height === next.height &&
-              item.angle === next.angle &&
-              item.opacity === next.opacity
+              item.angle === next.angle
             );
           })
         ) {
@@ -206,7 +258,6 @@ export const BoardAnimatedMediaOverlay: FC<TProps> = ({
             top: item.top,
             width: item.width,
             height: item.height,
-            opacity: item.opacity,
             transform: item.angle ? `rotate(${item.angle}rad)` : undefined,
           }}
         />

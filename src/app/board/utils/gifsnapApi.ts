@@ -19,9 +19,9 @@ type TGifSnapRaw = {
   height?: number;
 };
 
-/** Same-origin proxy — GifSnap CDN often fails to load directly in the browser. */
+/** Same-origin proxy — fills shared server disk cache on first use. */
 export const boardMediaProxyUrl = (url: string) =>
-  `/api/board-media?url=${encodeURIComponent(url)}`;
+  `/api/board-media?url=${encodeURIComponent(url)}&v=2`;
 
 const giphyIdFromGifSnapId = (id: string) => {
   const match = /^giphy_(.+)$/i.exec(id);
@@ -45,7 +45,6 @@ const firstReliable = (...candidates: Array<string | undefined | null>) => {
     if (isUnreliableHost(url)) continue;
     return url;
   }
-  // Last resort: even unreliable hosts, so the item is still selectable.
   for (const value of candidates) {
     const url = String(value || "").trim();
     if (url) return url;
@@ -53,48 +52,66 @@ const firstReliable = (...candidates: Array<string | undefined | null>) => {
   return "";
 };
 
-/** Prefer one canonical Giphy URL so every user hits the same shared cache key. */
-const preferBrowserFriendlyUrl = (
-  raw: TGifSnapRaw,
-  fallback: string,
-): string => {
+const looksStaticThumb = (raw: string) => {
+  const lower = raw.toLowerCase();
+  return (
+    lower.includes("/thumbnails/") ||
+    lower.includes("/thumbnail/") ||
+    /\/200\.(webp|gif|png)(\?|$)/i.test(lower) ||
+    /\/100\.(webp|gif|png)(\?|$)/i.test(lower)
+  );
+};
+
+/** Full animated asset for board insert + server cache (never a static thumb). */
+const pickInsertUrl = (raw: TGifSnapRaw) => {
   const id = String(raw.id || "");
   const giphyId = giphyIdFromGifSnapId(id);
+  // Prefer GIF for widest <img> animation support; webp as fallback.
+  const giphyGif = giphyId
+    ? `https://media2.giphy.com/media/${giphyId}/giphy.gif`
+    : "";
   const giphyWebp = giphyId
     ? `https://media2.giphy.com/media/${giphyId}/giphy.webp`
     : "";
 
-  // Strip tracking query from animated_preview so it matches server normalize.
-  let animated = String(raw.animated_preview?.url || "").trim();
-  if (animated && giphyId) {
-    animated = giphyWebp;
-  }
+  const animated = String(raw.animated_preview?.url || "").trim();
+  const primary = String(raw.url || "").trim();
 
   return firstReliable(
+    giphyGif,
     giphyWebp,
-    animated,
+    looksStaticThumb(animated) ? "" : animated,
+    looksStaticThumb(primary) ? "" : primary,
+    primary,
+  );
+};
+
+/** Lightweight preview for the picker grid (thumb OK). */
+const pickPreviewUrl = (raw: TGifSnapRaw, insertUrl: string) => {
+  const id = String(raw.id || "");
+  const giphyId = giphyIdFromGifSnapId(id);
+  const giphyPreview = giphyId
+    ? `https://media2.giphy.com/media/${giphyId}/200.webp`
+    : "";
+
+  return firstReliable(
     raw.preview_url,
     raw.thumbnail_url,
     raw.preview,
-    fallback,
-    raw.url,
+    giphyPreview,
+    insertUrl,
   );
 };
 
 const mapItem = (raw: TGifSnapRaw): TGifSnapItem | null => {
-  const remoteUrl = String(raw.url || "").trim();
-  if (!remoteUrl && !raw.id) return null;
-  const previewRemote = preferBrowserFriendlyUrl(
-    raw,
-    String(raw.preview_url || raw.thumbnail_url || raw.preview || remoteUrl),
-  );
-  const insertRemote = preferBrowserFriendlyUrl(raw, remoteUrl || previewRemote);
+  const insertRemote = pickInsertUrl(raw);
   if (!insertRemote) return null;
+  const previewRemote = pickPreviewUrl(raw, insertRemote);
   return {
     id: String(raw.id ?? insertRemote),
     title: String(raw.title || "GIF"),
     url: boardMediaProxyUrl(insertRemote),
-    previewUrl: boardMediaProxyUrl(previewRemote || insertRemote),
+    previewUrl: boardMediaProxyUrl(previewRemote),
     width: Number(raw.width) || 200,
     height: Number(raw.height) || 200,
   };

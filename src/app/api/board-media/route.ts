@@ -95,6 +95,7 @@ export async function GET(req: NextRequest) {
     }
 
     // Fallback: direct CDN fetch so the board still works if API cache is down.
+    // no-store — never keep a stale still-frame thumb in the Next cache.
     const direct = await fetchWithTimeout(
       raw,
       {
@@ -102,7 +103,7 @@ export async function GET(req: NextRequest) {
           Accept: "image/*,*/*",
           "User-Agent": "2easy-board-media/1.0",
         },
-        cache: "force-cache",
+        cache: "no-store",
       },
       10_000,
     );

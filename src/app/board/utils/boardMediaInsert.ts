@@ -82,30 +82,57 @@ export const insertBoardEmojiStamp = (
   });
 };
 
-export const BOARD_ANIMATED_CUSTOM_DATA = { boardAnimated: true } as const;
+/**
+ * Canvas still is hidden (opacity 0); BoardAnimatedMediaOverlay paints the
+ * real animated GIF/WebP on top so only one playing image is visible.
+ */
+export const BOARD_ANIMATED_CUSTOM_DATA = {
+  boardAnimated: true,
+} as const;
 
-const guessMime = (blob: Blob, url: string, mimeHint?: string) => {
+const sniffMimeFromBytes = (bytes: Uint8Array): string | null => {
+  if (bytes.length >= 6 && String.fromCharCode(bytes[0], bytes[1], bytes[2]) === "GIF") {
+    return "image/gif";
+  }
+  if (
+    bytes.length >= 12 &&
+    String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) === "RIFF" &&
+    String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]) === "WEBP"
+  ) {
+    return "image/webp";
+  }
+  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50) {
+    return "image/png";
+  }
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8) {
+    return "image/jpeg";
+  }
+  return null;
+};
+
+const guessMime = async (
+  blob: Blob,
+  url: string,
+  mimeHint?: string,
+) => {
+  const sniffed = sniffMimeFromBytes(new Uint8Array(await blob.slice(0, 16).arrayBuffer()));
+  if (sniffed) return sniffed;
   if (blob.type && blob.type !== "application/octet-stream") {
     return blob.type;
   }
-  if (mimeHint) {
+  if (mimeHint && mimeHint !== "application/octet-stream") {
     return mimeHint;
   }
   const lower = url.toLowerCase();
-  if (lower.includes(".webp") || lower.includes("image/webp")) {
-    return "image/webp";
-  }
-  if (lower.includes(".png")) {
-    return "image/png";
-  }
-  if (lower.includes(".jpg") || lower.includes(".jpeg")) {
-    return "image/jpeg";
-  }
+  if (lower.includes(".gif")) return "image/gif";
+  if (lower.includes(".webp")) return "image/webp";
+  if (lower.includes(".png")) return "image/png";
+  if (lower.includes(".jpg") || lower.includes(".jpeg")) return "image/jpeg";
   return "image/gif";
 };
 
 const fetchMediaBlob = async (url: string) => {
-  const response = await fetch(url, { cache: "force-cache" });
+  const response = await fetch(url, { cache: "no-store" });
   if (!response.ok) {
     throw new Error(`media fetch failed: ${response.status}`);
   }
@@ -154,7 +181,7 @@ export const insertBoardImageFromUrl = async (
     options?.maxSize ?? 240,
   );
   const fileId = crypto.randomUUID() as FileId;
-  const mimeType = guessMime(blob, url, options?.mimeHint || contentType);
+  const mimeType = await guessMime(blob, url, options?.mimeHint || contentType);
   const animated =
     options?.animated === true ||
     mimeType === "image/gif" ||
@@ -168,7 +195,6 @@ export const insertBoardImageFromUrl = async (
     lastRetrieved: Date.now(),
   };
 
-  // Drop empty stubs with the same id so addFiles actually installs bytes.
   const existing = api.getFiles() as Record<string, { dataURL?: string } | undefined>;
   if (existing[fileId] && !existing[fileId]?.dataURL) {
     delete existing[fileId];
@@ -176,7 +202,6 @@ export const insertBoardImageFromUrl = async (
   api.addFiles([file]);
 
   const point = options?.at || getViewportCenterSceneCoords(api);
-  // Keep fileId stable — regenerateIds would orphan the binary we just addFiles'd.
   const newElements = convertToExcalidrawElements(
     [
       {
@@ -189,7 +214,16 @@ export const insertBoardImageFromUrl = async (
         height: size.height,
         status: "saved",
         scale: [1, 1],
-        ...(animated ? { customData: { ...BOARD_ANIMATED_CUSTOM_DATA } } : {}),
+        // Hide Excalidraw's still first-frame paint; overlay shows the animation.
+        ...(animated ? { opacity: 0 } : {}),
+        ...(animated
+          ? {
+              customData: {
+                ...BOARD_ANIMATED_CUSTOM_DATA,
+                boardMediaUrl: url,
+              },
+            }
+          : {}),
       },
     ],
     { regenerateIds: false },
@@ -204,10 +238,12 @@ export const insertBoardImageFromUrl = async (
       fileId,
       status: "saved" as const,
       scale: (element.scale as [number, number] | undefined) || [1, 1],
+      opacity: animated ? 0 : element.opacity,
       customData: animated
         ? {
             ...(element.customData || {}),
             ...BOARD_ANIMATED_CUSTOM_DATA,
+            boardMediaUrl: url,
           }
         : element.customData,
     };
@@ -225,7 +261,6 @@ export const insertBoardImageFromUrl = async (
     captureUpdate: CaptureUpdateAction.IMMEDIATELY,
   });
 
-  // Ensure Excalidraw's image cache picks up the file after the element lands.
   if (!api.getFiles()[fileId]?.dataURL) {
     api.addFiles([file]);
   }
