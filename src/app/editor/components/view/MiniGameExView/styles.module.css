@@ -418,6 +418,41 @@
   overflow: visible;
 }
 
+.prizeWheelLabel {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  padding: 0 2px;
+  color: #181818;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-family: Manrope, system-ui, sans-serif;
+  line-height: 1.15;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.prizeWheelLabelText {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  word-break: break-word;
+  overflow-wrap: break-word;
+  text-align: center;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  max-height: 100%;
+}
+
 .wheelResult {
   font-size: 18px;
   font-weight: 800;

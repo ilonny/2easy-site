@@ -65,13 +65,18 @@ const pieSlicePath = (startDeg: number, endDeg: number, r: number) => {
   return `M ${CX} ${CY} L ${a.x} ${a.y} A ${r} ${r} 0 ${large} 1 ${b.x} ${b.y} Z`;
 };
 
-const splitLabel = (text: string): [string, string?] => {
-  const t = String(text || "").trim();
-  if (t.length <= 12) return [t];
-  const mid = Math.ceil(t.length / 2);
-  const space = t.lastIndexOf(" ", mid);
-  if (space > 3) return [t.slice(0, space), t.slice(space + 1)];
-  return [t.slice(0, mid), t.slice(mid)];
+/** Max label box that stays inside a pie slice at LABEL_R. */
+const sliceLabelBox = (sliceDeg: number, fontSize: number) => {
+  const chord =
+    2 * LABEL_R * Math.sin(((sliceDeg / 2) * Math.PI) / 180) * 0.82;
+  const radial = (OUTER_R - INNER_R) * 0.55;
+  // Never force a box wider/taller than the slice — long text uses ellipsis.
+  const width = Math.max(20, Math.min(chord, radial));
+  const height = Math.max(
+    fontSize * 1.15,
+    Math.min(fontSize * 2.35, chord * 1.05, radial),
+  );
+  return { width, height };
 };
 
 type TProps = {
@@ -118,6 +123,11 @@ export const SpinWheelGame: FC<TProps> = ({
   const [spinning, setSpinning] = useState(false);
   const lastAnimKeyRef = useRef("");
 
+  const labelBox = useMemo(
+    () => sliceLabelBox(slice, fontSize),
+    [slice, fontSize],
+  );
+
   const slices = useMemo(() => {
     const list = labels.length ? labels : [{ id: "empty", text: "—" }];
     return list.map((label, i) => {
@@ -131,7 +141,6 @@ export const SpinWheelGame: FC<TProps> = ({
         labelPos: polar(CX, CY, LABEL_R, mid),
         color: BRAND_SLICES[i % BRAND_SLICES.length],
         path: pieSlicePath(start, end, OUTER_R),
-        lines: splitLabel(label.text),
       };
     });
   }, [labels, slice]);
@@ -365,45 +374,27 @@ export const SpinWheelGame: FC<TProps> = ({
               style={{ pointerEvents: "none" }}
             />
 
-            {slices.map((s) => {
-              const [line1, line2] = s.lines;
-              return (
-                <text
-                  key={`label-${s.label.id || s.i}`}
-                  x={s.labelPos.x}
-                  y={s.labelPos.y}
-                  textAnchor="middle"
-                  dominantBaseline="middle"
-                  fill="#181818"
-                  style={{
-                    fontSize,
-                    fontWeight: 800,
-                    letterSpacing: "-0.03em",
-                    fontFamily: "Manrope, system-ui, sans-serif",
-                  }}
+            {slices.map((s) => (
+              <foreignObject
+                key={`label-${s.label.id || s.i}`}
+                x={s.labelPos.x - labelBox.width / 2}
+                y={s.labelPos.y - labelBox.height / 2}
+                width={labelBox.width}
+                height={labelBox.height}
+                overflow="hidden"
+              >
+                <div
+                  xmlns="http://www.w3.org/1999/xhtml"
+                  className={styles.prizeWheelLabel}
+                  style={{ fontSize }}
+                  title={s.label.text}
                 >
-                  {line2 ? (
-                    <>
-                      <tspan x={s.labelPos.x} dy="-0.55em">
-                        {line1}
-                      </tspan>
-                      <tspan
-                        x={s.labelPos.x}
-                        dy="1.2em"
-                        style={{
-                          fontSize: fontSize * 0.82,
-                          fontWeight: 700,
-                        }}
-                      >
-                        {line2}
-                      </tspan>
-                    </>
-                  ) : (
-                    line1
-                  )}
-                </text>
-              );
-            })}
+                  <span className={styles.prizeWheelLabelText}>
+                    {s.label.text}
+                  </span>
+                </div>
+              </foreignObject>
+            ))}
 
             <circle cx={CX} cy={CY} r={INNER_R + 6} fill="rgba(0,0,0,0.12)" />
             <circle cx={CX} cy={CY} r={INNER_R} fill={`url(#${uid}-hub)`} />
