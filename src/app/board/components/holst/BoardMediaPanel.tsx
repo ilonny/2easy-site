@@ -310,7 +310,9 @@ export const BoardStickersGifsPanel: FC<TStickersGifsProps> = ({
               ))
             )}
           </div>
-          <div className={styles.mediaCredit}>GifSnap · открытые источники</div>
+          <div className={styles.mediaCredit}>
+            Giphy / GifSnap · открытые источники
+          </div>
         </>
       )}
     </div>

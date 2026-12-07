@@ -24,12 +24,16 @@ type TGifSnapRaw = {
 export const boardMediaProxyUrl = (url: string) =>
   `/api/board-media?url=${encodeURIComponent(url)}&v=2`;
 
-const giphyIdFromGifSnapId = (id: string) => {
-  const match = /^giphy_(.+)$/i.exec(id);
-  return match?.[1] || null;
+const giphyIdFromAnyId = (id: string) => {
+  const snap = /^giphy_(.+)$/i.exec(id);
+  if (snap?.[1]) return snap[1];
+  // Bare Giphy ids from Giphy API mapping
+  if (/^[a-zA-Z0-9]+$/.test(id) && id.length >= 6 && id.length <= 20) {
+    return id;
+  }
+  return null;
 };
 
-/** Hosts that frequently time out from our network / server — skip when alternatives exist. */
 const isUnreliableHost = (raw: string) => {
   try {
     const host = new URL(raw).hostname.toLowerCase();
@@ -53,16 +57,14 @@ const firstReliable = (...candidates: Array<string | undefined | null>) => {
   return "";
 };
 
-/** True static thumbs only (gifsnap /thumbnails). Giphy /200.webp is animated. */
 const looksStaticThumb = (raw: string) => {
   const lower = raw.toLowerCase();
   return lower.includes("/thumbnails/") || lower.includes("/thumbnail/");
 };
 
-/** Full animated asset for board insert + server cache. */
 const pickInsertUrl = (raw: TGifSnapRaw) => {
   const id = String(raw.id || "");
-  const giphyId = giphyIdFromGifSnapId(id);
+  const giphyId = giphyIdFromAnyId(id);
   const giphyGif = giphyId
     ? `https://media2.giphy.com/media/${giphyId}/giphy.gif`
     : "";
@@ -75,6 +77,8 @@ const pickInsertUrl = (raw: TGifSnapRaw) => {
   const source = String(raw.source_url || "").trim();
 
   return firstReliable(
+    // Prefer CDN originals from payload when already giphy/r2.
+    /\.giphy\.com\//i.test(primary) ? primary : "",
     giphyGif,
     giphyWebp,
     looksStaticThumb(animated) ? "" : animated,
@@ -84,13 +88,9 @@ const pickInsertUrl = (raw: TGifSnapRaw) => {
   );
 };
 
-/**
- * Grid preview: prefer small animated webp (Giphy 200.webp / animated_preview).
- * Prefer the insert asset over frozen /thumbnails/ so the search grid plays.
- */
 const pickPreviewUrl = (raw: TGifSnapRaw, insertUrl: string) => {
   const id = String(raw.id || "");
-  const giphyId = giphyIdFromGifSnapId(id);
+  const giphyId = giphyIdFromAnyId(id);
   const giphyAnimatedPreview = giphyId
     ? `https://media2.giphy.com/media/${giphyId}/200.webp`
     : "";
@@ -127,7 +127,7 @@ const mapItem = (raw: TGifSnapRaw): TGifSnapItem | null => {
   };
 };
 
-const fetchList = async (
+const fetchListOnce = async (
   path: "/gifs/trending" | "/gifs/search" | "/stickers/trending" | "/stickers/search",
   params: Record<string, string>,
   signal?: AbortSignal,
@@ -138,13 +138,32 @@ const fetchList = async (
     url.searchParams.set(key, value);
   });
 
-  const response = await fetch(url.toString(), { signal, cache: "default" });
+  const response = await fetch(url.toString(), { signal, cache: "no-store" });
   if (!response.ok) {
-    throw new Error(`GifSnap ${response.status}`);
+    throw new Error(`GIF provider ${response.status}`);
   }
   const data = (await response.json()) as { data?: TGifSnapRaw[] } | TGifSnapRaw[];
   const list = Array.isArray(data) ? data : data.data || [];
   return list.map(mapItem).filter((item): item is TGifSnapItem => Boolean(item));
+};
+
+const fetchList = async (
+  path: "/gifs/trending" | "/gifs/search" | "/stickers/trending" | "/stickers/search",
+  params: Record<string, string>,
+  signal?: AbortSignal,
+): Promise<TGifSnapItem[]> => {
+  try {
+    const first = await fetchListOnce(path, params, signal);
+    if (first.length) return first;
+  } catch (error) {
+    if (signal?.aborted) throw error;
+  }
+  // One retry — covers Next cold compile / transient GifSnap blips.
+  const second = await fetchListOnce(path, params, signal);
+  if (!second.length) {
+    throw new Error("GIF provider empty");
+  }
+  return second;
 };
 
 const LIST_LIMIT = 16;
@@ -159,10 +178,7 @@ export const searchGifs = (query: string, limit = LIST_LIMIT, signal?: AbortSign
     signal,
   );
 
-/**
- * GifSnap `/stickers/*` is empty on v1; internal API supports type=sticker
- * (may still be sparse — we also search `… sticker` via gifs).
- */
+/** Stickers via gifs search — dedicated sticker feeds are empty on GifSnap. */
 export const fetchTrendingStickers = (limit = LIST_LIMIT, signal?: AbortSignal) =>
   fetchList("/gifs/search", { q: "sticker", limit: String(limit) }, signal);
 
