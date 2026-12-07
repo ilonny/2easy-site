@@ -14,7 +14,8 @@ export type TBoardPlaceGhostPayload =
       previewUrl?: string;
       maxSize: number;
       animated?: boolean;
-    };
+    }
+  | { kind: "exercise"; title?: string };
 
 type TPos = { x: number; y: number };
 
@@ -54,7 +55,9 @@ export const BoardPlaceGhost: FC<TProps> = ({ payload, initialPos = null }) => {
         ? 120
         : payload.kind === "emoji"
           ? Math.min(120, payload.fontSize || 96)
-          : Math.min(140, payload.maxSize || 200);
+          : payload.kind === "exercise"
+            ? 180
+            : Math.min(140, payload.maxSize || 200);
 
   return createPortal(
     <div
@@ -108,6 +111,26 @@ export const BoardPlaceGhost: FC<TProps> = ({ payload, initialPos = null }) => {
         <span style={{ fontSize: size * 0.85, lineHeight: 1 }}>
           {payload.emoji}
         </span>
+      ) : payload.kind === "exercise" ? (
+        <div
+          style={{
+            width: 200,
+            height: 150,
+            borderRadius: 12,
+            background: "#f4f1ff",
+            border: "2px solid #7c6cf0",
+            color: "#4f3cc9",
+            fontSize: 13,
+            fontWeight: 700,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 12,
+            textAlign: "center",
+          }}
+        >
+          {payload.title || "Интерактивное задание"}
+        </div>
       ) : (
         // eslint-disable-next-line @next/next/no-img-element
         <img

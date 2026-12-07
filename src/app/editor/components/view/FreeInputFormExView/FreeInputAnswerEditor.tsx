@@ -36,6 +36,8 @@ export const FreeInputAnswerEditor: FC<TProps> = ({
   const { editorState, onEditorStateChange, onFocus, onBlur } =
     useSyncedAnswerEditor({ value, onChange, readOnly });
 
+  // Keep toolbar config stable while the teacher can edit; visibility is CSS
+  // via :focus-within so N board widgets don't all show sticky chrome.
   const toolbar = useMemo(
     () => (showToolbar ? FREE_INPUT_TEACHER_TOOLBAR : FREE_INPUT_EMPTY_TOOLBAR),
     [showToolbar]
@@ -46,6 +48,16 @@ export const FreeInputAnswerEditor: FC<TProps> = ({
       className={`${styles.editor} ${showToolbar ? styles.editorWithToolbar : ""} ${
         readOnly ? styles.editorReadOnly : ""
       }`}
+      onMouseDown={(event) => {
+        // Keep :focus-within when clicking non-focusable toolbar buttons.
+        if (
+          (event.target as HTMLElement | null)?.closest?.(
+            ".rdw-editor-toolbar, .rdw-colorpicker-modal, .rdw-dropdown-optionwrapper"
+          )
+        ) {
+          event.preventDefault();
+        }
+      }}
     >
       <Editor
         editorState={editorState}

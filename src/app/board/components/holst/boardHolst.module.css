@@ -236,6 +236,100 @@
   color: #4f3cc9;
 }
 
+.railBtnIntroHighlight {
+  background: #ece9ff !important;
+  color: #4f3cc9 !important;
+  box-shadow:
+    0 0 0 3px rgba(79, 60, 201, 0.35),
+    0 0 0 8px rgba(79, 60, 201, 0.12);
+  animation: railIntroPulse 1.6s ease-in-out infinite;
+  z-index: 2;
+}
+
+@keyframes railIntroPulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 3px rgba(79, 60, 201, 0.35),
+      0 0 0 8px rgba(79, 60, 201, 0.12);
+  }
+  50% {
+    box-shadow:
+      0 0 0 4px rgba(79, 60, 201, 0.45),
+      0 0 0 12px rgba(79, 60, 201, 0.08);
+  }
+}
+
+.exerciseIntroTip {
+  position: fixed;
+  z-index: 230;
+  transform: translateY(-50%);
+  width: min(300px, calc(100vw - 96px));
+  padding: 14px 14px 12px;
+  border-radius: 14px;
+  background: #4f3cc9;
+  color: #fff;
+  box-shadow:
+    0 10px 28px rgba(16, 24, 40, 0.22),
+    0 2px 6px rgba(16, 24, 40, 0.12);
+  pointer-events: auto;
+}
+
+.exerciseIntroTip::before {
+  content: "";
+  position: absolute;
+  left: -7px;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  background: #4f3cc9;
+  transform: translateY(-50%) rotate(45deg);
+  border-radius: 2px;
+}
+
+.exerciseIntroClose {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 999px;
+  background: #fff;
+  color: #4f3cc9;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(16, 24, 40, 0.18);
+}
+
+.exerciseIntroText {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.exerciseIntroOk {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.exerciseIntroOk:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
 .railDivider {
   width: 24px;
   height: 1px;
@@ -281,6 +375,50 @@
 .flyoutItem:hover,
 .flyoutItemActive {
   background: #f1f1f6;
+}
+
+.flyoutLabel {
+  padding: 6px 4px 2px;
+  color: #7a7a88;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.penWidthRow {
+  display: flex;
+  gap: 6px;
+  padding: 2px 0 6px;
+}
+
+.penWidthBtn {
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid #e8e8ef;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.penWidthBtn:hover {
+  background: #f6f6f9;
+}
+
+.penWidthBtnActive {
+  border-color: #b7aef0;
+  background: #ece9ff;
+}
+
+.penWidthPreview {
+  display: block;
+  width: 100%;
+  border-radius: 999px;
+  background: #1e1e1e;
 }
 
 .mediaPanel {

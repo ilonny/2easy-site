@@ -1,0 +1,220 @@
+.layer {
+  position: absolute;
+  inset: 0;
+  /*
+   * Under Excalidraw canvases (z1/z2). Grid is outside .excalidraw entirely
+   * (on the wrap), so opaque white cards hide it; pen ink stays on top.
+   */
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.widget {
+  position: absolute;
+  /* Edges stay hittable for Excalidraw resize/move of the anchor. */
+  pointer-events: none;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: #fff;
+  border-radius: 10px;
+}
+
+/*
+ * Scene-space shell: fixed layout at element width/height, then CSS-scaled by
+ * board zoom so chrome + exercise content move with pen ink on the canvas.
+ */
+.widgetScale {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 8px;
+  box-sizing: border-box;
+  transform-origin: 0 0;
+  pointer-events: none;
+  background: #fff;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+/* Draw / place tools: ignore hits so the canvas receives the gesture. */
+.widgetCanvasPassthrough,
+.widgetCanvasPassthrough .chrome,
+.widgetCanvasPassthrough .body,
+.widgetCanvasPassthrough .widgetScale {
+  pointer-events: none !important;
+}
+
+.chrome {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding: 6px 8px;
+  border-radius: 10px 10px 0 0;
+  background: #fff;
+  border: 1px solid #e4e0f7;
+  border-bottom: 1px solid #ebe7fa;
+  cursor: default;
+  pointer-events: auto;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.chromeDraggable {
+  cursor: grab;
+}
+
+.chromeDraggable:active {
+  cursor: grabbing;
+}
+
+.title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #3a3a48;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chromeBtn {
+  flex: 0 0 auto;
+  height: 26px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 8px;
+  background: #fff;
+  color: #4f3cc9;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chromeBtn:hover {
+  background: #ece9ff;
+}
+
+.chromeBtnWarn {
+  flex: 0 0 auto;
+  height: 26px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 8px;
+  background: #fff4e6;
+  color: #d9480f;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.chromeBtnWarn:hover:not(:disabled) {
+  background: #ffe8cc;
+}
+
+.chromeBtnWarn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.chromeSelect {
+  max-width: min(200px, 42%);
+  min-width: 96px;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid #ddd7f5;
+  border-radius: 8px;
+  background: #fff;
+  color: #3a3a48;
+  font-size: 11px;
+}
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px;
+  -webkit-overflow-scrolling: touch;
+  background: #fff;
+  border: 1px solid #e4e0f7;
+  border-top: none;
+  border-radius: 0 0 10px 10px;
+  pointer-events: auto;
+}
+
+.body :global(.wrapper) {
+  font-size: 15px;
+}
+
+/* Compact free-input / exercise chrome inside board widgets. */
+.body :global(.exercise-view-shell) {
+  max-width: none;
+}
+
+.body :global(.exercise-view-head) {
+  padding-top: 4px;
+  padding-bottom: 8px;
+}
+
+.body :global(.exercise-view-title) {
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.body :global(.exercise-view-subtitle),
+.body :global(.exercise-view-desc) {
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.body :global(.rdw-editor-toolbar) {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.missing {
+  padding: 16px 8px;
+  color: #7a7a88;
+  font-size: 13px;
+  text-align: center;
+  line-height: 1.45;
+}
+
+.missingAction {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #4f3cc9;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.missingAction:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.pinCard {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(231, 245, 255, 0.96);
+  border: 1px solid #74c0fc;
+  box-shadow: 0 4px 14px rgba(16, 24, 40, 0.12);
+  color: #1864ab;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow: hidden;
+}

@@ -27,25 +27,41 @@ export async function GET(req: NextRequest) {
   const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || "";
   const apiBase = upstreamApiBase(host, proto);
 
-  if (hubOmitsFiles(boardId, authorization)) {
+  const files: Record<string, unknown> = {};
+
+  if (!hubOmitsFiles(boardId, authorization)) {
+    await Promise.all(
+      ids.map(async (id) => {
+        const file = await readBoardLiteFile(boardId, authorization, id);
+        if (file) files[id] = file;
+      }),
+    );
+  }
+
+  const missing = ids.filter((id) => !files[id]);
+  if (missing.length) {
     const upstream = await fetch(
-      `${apiBase}/board/files?id=${boardId}&file_ids=${ids.join(",")}`,
+      `${apiBase}/board/files?id=${boardId}&file_ids=${missing.join(",")}`,
       {
         headers: { Authorization: authorization, Accept: "application/json" },
         cache: "no-store",
       },
     );
-    const json = await upstream.json().catch(() => ({ success: false, files: {} }));
-    return Response.json(json, { status: upstream.status });
-  }
-
-  const files: Record<string, unknown> = {};
-  await Promise.all(
-    ids.map(async (id) => {
-      const file = await readBoardLiteFile(boardId, authorization, id);
+    const json = (await upstream.json().catch(() => null)) as {
+      files?: Record<string, unknown>;
+    } | null;
+    const remote =
+      json?.files && typeof json.files === "object" ? json.files : {};
+    for (const [id, file] of Object.entries(remote)) {
       if (file) files[id] = file;
-    }),
-  );
+    }
+    if (!Object.keys(files).length) {
+      return Response.json(
+        { success: false, files: {} },
+        { status: upstream.status || 502 },
+      );
+    }
+  }
 
   return Response.json(
     { success: true, files },

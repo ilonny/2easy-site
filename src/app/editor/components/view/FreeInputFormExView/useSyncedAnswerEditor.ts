@@ -30,6 +30,8 @@ export const useSyncedAnswerEditor = ({
   const valueAtFocusRef = useRef(normalizeAnswerValue(value));
   const pendingRemoteRef = useRef<string | null>(null);
   const isInternalChangeRef = useRef(false);
+  const editorStateRef = useRef(editorState);
+  editorStateRef.current = editorState;
 
   const applyExternalValue = useCallback((next: string) => {
     lastEmittedRef.current = next;
@@ -38,15 +40,36 @@ export const useSyncedAnswerEditor = ({
     setEditorState(editorStateFromAnswer(next));
   }, []);
 
+  /** True only while this editor still owns document focus. */
+  const isActivelyFocused = useCallback(() => {
+    if (!focusedRef.current) return false;
+    if (typeof document === "undefined") return focusedRef.current;
+    const active = document.activeElement as HTMLElement | null;
+    if (!active) return false;
+    // Draft leaves focusedRef true if blur is skipped (e.g. board modal open).
+    return !!active.closest?.(
+      ".public-DraftEditor-content, .rdw-editor-main, [contenteditable=\"true\"]"
+    );
+  }, []);
+
   useEffect(() => {
     const next = normalizeAnswerValue(value);
-    if (focusedRef.current) {
+    const displayed = htmlFromEditorState(editorStateRef.current);
+    const alreadyShowing = displayed === next;
+
+    if (isActivelyFocused()) {
       pendingRemoteRef.current = next;
       return;
     }
-    if (next === lastEmittedRef.current) return;
+
+    // Stale focus flag: clear and fall through to apply.
+    if (focusedRef.current) {
+      focusedRef.current = false;
+    }
+
+    if (next === lastEmittedRef.current && alreadyShowing) return;
     applyExternalValue(next);
-  }, [value, applyExternalValue]);
+  }, [value, applyExternalValue, isActivelyFocused]);
 
   const onEditorStateChange = useCallback(
     (nextState: EditorState) => {
@@ -68,7 +91,8 @@ export const useSyncedAnswerEditor = ({
   const onFocus = useCallback(() => {
     focusedRef.current = true;
     valueAtFocusRef.current = lastEmittedRef.current;
-    pendingRemoteRef.current = null;
+    // Keep pendingRemoteRef — clearing it dropped board→lesson updates when
+    // the lesson editor refocused after the board modal closed.
   }, []);
 
   const onBlur = useCallback(() => {
@@ -83,8 +107,16 @@ export const useSyncedAnswerEditor = ({
       lastEmittedRef.current === valueAtFocusRef.current
     ) {
       applyExternalValue(pending);
+      return;
     }
-  }, [applyExternalValue]);
+
+    // If React value already moved and the draft DOM is stale, force sync.
+    const next = normalizeAnswerValue(value);
+    const displayed = htmlFromEditorState(editorStateRef.current);
+    if (next !== displayed) {
+      applyExternalValue(next);
+    }
+  }, [applyExternalValue, value]);
 
   return {
     editorState,

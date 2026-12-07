@@ -12,7 +12,7 @@ import {
 import RefreshIcon from "@/assets/icons/refresh.svg";
 import { checkResponse, fetchPostJson } from "@/api";
 import { T } from "@/i18n/T";
-import { useParams } from "next/navigation";
+import { useEditorLessonId } from "@/app/editor/hooks/useEditorLessonId";
 import { notifyLocalAnswersReset } from "@/app/editor/hooks/useExAnswer";
 
 type TProps = {
@@ -30,7 +30,7 @@ export const ResetAnswersControl: FC<TProps> = ({
   studentId,
   onSuccess,
 }) => {
-  const paramsId = useParams()?.id;
+  const paramsId = useEditorLessonId();
   const lesson_id = lessonIdProp || Number(paramsId);
   const [modalOpen, setModalOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);

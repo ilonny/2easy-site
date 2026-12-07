@@ -14,7 +14,7 @@ import { AuthContext } from "@/auth";
 import Zoom from "react-medium-image-zoom";
 import "react-medium-image-zoom/dist/styles.css";
 import { useExAnswer } from "@/app/editor/hooks/useExAnswer";
-import { useParams } from "next/navigation";
+import { useEditorLessonId } from "@/app/editor/hooks/useEditorLessonId";
 import { T } from "@/i18n/T";
 
 /** Детерминированная перестановка: одинаковый seed даёт одинаковый порядок. */
@@ -114,7 +114,7 @@ export const MatchWordWordExView: FC<TProps> = ({
   const { profile } = useContext(AuthContext);
   const image = data?.images?.[0];
 
-  const lesson_id = useParams()?.id;
+  const lesson_id = useEditorLessonId();
   const student_id = profile?.studentId;
   const isTeacher = profile?.role_id === 2 || profile?.role_id === 1;
   const ex_id = data?.id;

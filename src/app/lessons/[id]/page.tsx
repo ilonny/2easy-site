@@ -886,6 +886,14 @@ export default function LessonPage() {
               lessonSessionId={lessonSessionId}
               onOpenChange={setBoardModalOpen}
               lessonTimer={lessonTimer}
+              knownStudents={(students || [])
+                .map((s) => ({
+                  id: Number(s.student_id || 0),
+                  name: String(
+                    s["student.name"] || s["student.email"] || "",
+                  ).trim(),
+                }))
+                .filter((s) => s.id > 0 && s.name)}
             />
             <VideoCallTrigger />
             <Chat

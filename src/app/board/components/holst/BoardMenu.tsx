@@ -1,7 +1,11 @@
 "use client";
 
+import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import { BOARD_BG_COLOR } from "@/app/board/utils/boardEditorDefaults";
+import {
+  BOARD_BG_COLOR,
+  BOARD_CANVAS_BG_COLOR,
+} from "@/app/board/utils/boardEditorDefaults";
 import { FC, useEffect, useRef, useState } from "react";
 import { IconMenu } from "./BoardToolIcons";
 import { BoardToolTip } from "./BoardToolTip";
@@ -17,6 +21,18 @@ const BG_SWATCHES = [
   "#1f1f29",
 ] as const;
 
+const setBoardWrapBg = (color: string) => {
+  const wrap = document.querySelector(
+    "[data-board-editor-wrap]",
+  ) as HTMLElement | null;
+  if (wrap) {
+    wrap.style.backgroundColor = color;
+  }
+};
+
+const normalizeCssColor = (value: string) =>
+  value.replace(/\s+/g, "").toLowerCase();
+
 type TProps = {
   api: ExcalidrawImperativeAPI | null;
   onLeaveBoard: () => void;
@@ -26,16 +42,18 @@ export const BoardMenu: FC<TProps> = ({ api, onLeaveBoard }) => {
   const [open, setOpen] = useState(false);
   const [submenu, setSubmenu] = useState<"grid" | "bg" | null>(null);
   const [gridOn, setGridOn] = useState(true);
+  const [boardBg, setBoardBg] = useState(BOARD_BG_COLOR);
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!api) {
-      return;
+    const wrap = document.querySelector(
+      "[data-board-editor-wrap]",
+    ) as HTMLElement | null;
+    if (!wrap) return;
+    if (wrap.dataset.boardGrid == null) {
+      wrap.dataset.boardGrid = "1";
     }
-    setGridOn(!!api.getAppState().gridModeEnabled);
-    return api.onChange((_elements, appState) => {
-      setGridOn(!!appState.gridModeEnabled);
-    });
+    setGridOn(wrap.dataset.boardGrid !== "0");
   }, [api]);
 
   useEffect(() => {
@@ -62,19 +80,34 @@ export const BoardMenu: FC<TProps> = ({ api, onLeaveBoard }) => {
   }, [open]);
 
   const toggleGrid = () => {
-    if (!api) {
-      return;
-    }
-    const next = !api.getAppState().gridModeEnabled;
-    api.updateScene({ appState: { gridModeEnabled: next } });
+    const wrap = document.querySelector(
+      "[data-board-editor-wrap]",
+    ) as HTMLElement | null;
+    if (!wrap) return;
+    const next = wrap.dataset.boardGrid === "0";
+    wrap.dataset.boardGrid = next ? "1" : "0";
     setGridOn(next);
+    // Keep Excalidraw's native grid off — BoardGridLayer owns the visuals.
+    if (api) {
+      api.updateScene({
+        appState: { gridModeEnabled: false },
+        captureUpdate: CaptureUpdateAction.NEVER,
+      });
+    }
   };
 
   const setBackground = (color: string) => {
     if (!api) {
       return;
     }
-    api.updateScene({ appState: { viewBackgroundColor: color } });
+    // Visible color on the wrap; Excalidraw canvas stays transparent so ink
+    // can paint above HTML exercise widgets.
+    setBoardWrapBg(color);
+    setBoardBg(color);
+    api.updateScene({
+      appState: { viewBackgroundColor: BOARD_CANVAS_BG_COLOR },
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
     setOpen(false);
   };
 
@@ -175,22 +208,29 @@ export const BoardMenu: FC<TProps> = ({ api, onLeaveBoard }) => {
           {submenu === "bg" ? (
             <div className={styles.menuSubpanel}>
               <div className={styles.colorGrid}>
-                {BG_SWATCHES.map((color) => (
-                  <button
-                    key={color}
-                    type="button"
-                    className={styles.colorSwatch}
-                    style={{
-                      backgroundColor: color,
-                      borderColor:
-                        color === "#ffffff" || color === BOARD_BG_COLOR
-                          ? "#d0d0d8"
-                          : color,
-                    }}
-                    aria-label={color}
-                    onClick={() => setBackground(color)}
-                  />
-                ))}
+                {BG_SWATCHES.map((color) => {
+                  const selected =
+                    normalizeCssColor(boardBg) === normalizeCssColor(color);
+                  return (
+                    <button
+                      key={color}
+                      type="button"
+                      className={styles.colorSwatch}
+                      style={{
+                        backgroundColor: color,
+                        outline: selected ? "2px solid #3f28c6" : undefined,
+                        outlineOffset: selected ? 1 : undefined,
+                        borderColor:
+                          color === "#ffffff" || color === BOARD_BG_COLOR
+                            ? "#d0d0d8"
+                            : color,
+                      }}
+                      aria-label={color}
+                      aria-pressed={selected}
+                      onClick={() => setBackground(color)}
+                    />
+                  );
+                })}
               </div>
             </div>
           ) : null}

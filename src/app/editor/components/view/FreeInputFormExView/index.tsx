@@ -6,7 +6,7 @@ import Zoom from "react-medium-image-zoom";
 import "react-medium-image-zoom/dist/styles.css";
 import { AuthContext } from "@/auth";
 import { useExAnswer } from "@/app/editor/hooks/useExAnswer";
-import { useParams } from "next/navigation";
+import { useEditorLessonId } from "@/app/editor/hooks/useEditorLessonId";
 import { useDebouncedCallback } from "use-debounce";
 import { FreeInputAnswerEditor } from "./FreeInputAnswerEditor";
 
@@ -28,7 +28,7 @@ export const FreeInputFormExView: FC<TProps> = ({
   isPresentationMode,
 }) => {
   const image = data?.images?.[0];
-  const lesson_id = useParams()?.id;
+  const lesson_id = useEditorLessonId();
   const profile = useContext(AuthContext)?.profile;
   const student_id = profile?.studentId;
   const isTeacher = profile?.role_id === 2 || profile?.role_id === 1;

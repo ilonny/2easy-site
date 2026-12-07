@@ -1,7 +1,7 @@
 "use client";
 import { createContext, Dispatch, SetStateAction, useState } from "react";
 
-type TContextValue = {
+export type TContextValue = {
   scrollToExId: number | undefined;
   setScrollToExId: Dispatch<SetStateAction<number | undefined>>;
   lessonIdOverride?: string | number | null;

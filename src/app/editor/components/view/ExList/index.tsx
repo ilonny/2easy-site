@@ -149,7 +149,7 @@ type TExViewerProps = {
   mediaSync?: TLessonMediaSyncTarget | null;
 };
 
-const ExViewer: FC<TExViewerProps> = ({
+export const ExViewer: FC<TExViewerProps> = ({
   type,
   id,
   data,

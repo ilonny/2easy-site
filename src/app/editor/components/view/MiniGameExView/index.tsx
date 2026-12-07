@@ -4,7 +4,7 @@
 
 import { Card } from "@nextui-org/react";
 import { FC, memo, useMemo } from "react";
-import { useParams } from "next/navigation";
+import { useEditorLessonId } from "@/app/editor/hooks/useEditorLessonId";
 import Zoom from "react-medium-image-zoom";
 import "react-medium-image-zoom/dist/styles.css";
 import {
@@ -28,7 +28,7 @@ const MiniGameExViewImpl: FC<{
   const isPresentationMode = !!(rest as any)?.isPresentationMode;
   const activeStudentId = (rest as any)?.activeStudentId;
 
-  const lessonId = Number(useParams()?.id || 0);
+  const lessonId = Number(useEditorLessonId() || 0);
   const exId = Number(data?.id || 0);
   const liveEnabled =
     !isPreview && isViewMode && Number.isFinite(lessonId) && lessonId > 0 && exId > 0;

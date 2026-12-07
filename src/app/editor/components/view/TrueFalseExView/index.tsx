@@ -16,7 +16,7 @@ import {
 } from "react";
 import Zoom from "react-medium-image-zoom";
 import "react-medium-image-zoom/dist/styles.css";
-import { useParams } from "next/navigation";
+import { useEditorLessonId } from "@/app/editor/hooks/useEditorLessonId";
 import { AuthContext } from "@/auth";
 import { useExAnswer } from "@/app/editor/hooks/useExAnswer";
 import { getExerciseAnswerAccess } from "@/app/editor/helpers/exerciseAnswerAccess";
@@ -43,7 +43,7 @@ const TrueFalseExViewImpl: FC<{
   const isPresentationMode = !!(rest as any)?.isPresentationMode;
   const activeStudentId = (rest as any)?.activeStudentId;
 
-  const lesson_id = useParams()?.id;
+  const lesson_id = useEditorLessonId();
   const student_id = profile?.studentId;
   const ex_id = data?.id;
 

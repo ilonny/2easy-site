@@ -176,6 +176,9 @@ const ensurePollLoop = (poller: SharedPoller) => {
   const myGen = ++poller.gen;
   const loop = async () => {
     while (!poller.cancelled && poller.gen === myGen) {
+      if (isLessonBoardOpen()) {
+        poller.visible = true;
+      }
       if (poller.visible && poller.listeners.size > 0) {
         try {
           const { answersMap, sync_v } = await fetchAnswersMapShared(
@@ -202,6 +205,10 @@ const ensurePollLoop = (poller: SharedPoller) => {
   void loop();
 };
 
+const isLessonBoardOpen = () =>
+  typeof document !== "undefined" &&
+  document.body?.dataset?.lessonBoardOpen === "1";
+
 const attachVisibility = (poller: SharedPoller) => {
   if (typeof document === "undefined") return;
   try {
@@ -209,10 +216,18 @@ const attachVisibility = (poller: SharedPoller) => {
   } catch {}
   poller.observer = null;
 
+  // Board modal covers the lesson player — IO on `ex-{id}` would freeze polls
+  // for the same exercise mounted as a board widget.
+  if (isLessonBoardOpen()) {
+    poller.targetEl = null;
+    poller.visible = true;
+    return;
+  }
+
   const target = document.getElementById(`ex-${poller.ex_id}`);
   poller.targetEl = target;
   if (!target) {
-    // Exercise not in DOM yet — allow one fetch; re-attach on next subscribe.
+    // Exercise not in DOM yet — allow fetches; re-attach on next subscribe.
     poller.visible = true;
     return;
   }
@@ -220,7 +235,8 @@ const attachVisibility = (poller: SharedPoller) => {
   const observer = new IntersectionObserver(
     (entries) => {
       entries.forEach((entry) => {
-        poller.visible = entry.isIntersecting;
+        // Board may open after the observer was attached.
+        poller.visible = isLessonBoardOpen() || entry.isIntersecting;
       });
     },
     {
@@ -482,6 +498,19 @@ export const useExAnswer = (params: TParams) => {
               next,
               syncVersionRef.current
             );
+            const syncAtWrite = syncVersionRef.current;
+            // Fan-out to sibling viewers of the same exercise (e.g. two board
+            // widgets) so they don't wait for the next poll tick.
+            queueMicrotask(() => {
+              const poller = sharedPollers.get(
+                pollerKey(lessonIdNum, exIdNum, targetStudentId),
+              );
+              poller?.listeners.forEach((listener) => {
+                try {
+                  listener.onTick(next, targetStudentId, syncAtWrite);
+                } catch {}
+              });
+            });
             return next;
           });
         }

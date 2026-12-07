@@ -17,7 +17,8 @@ import Image from "next/image";
 import Zoom from "react-medium-image-zoom";
 import "react-medium-image-zoom/dist/styles.css";
 import { AuthContext } from "@/auth";
-import { useParams, usePathname } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { useEditorLessonId } from "@/app/editor/hooks/useEditorLessonId";
 import { useExAnswer } from "@/app/editor/hooks/useExAnswer";
 import { ResponsiveTooltip } from "@/components/ResponsiveTooltip";
 import i18n from "@/i18n/config";
@@ -403,7 +404,7 @@ export const TestExView: FC<TProps> = ({
 
   const { profile } = useContext(AuthContext);
   const isTeacher = profile?.role_id === 2 || profile?.role_id === 1;
-  const lessonIdParam = useParams()?.id;
+  const lessonIdParam = useEditorLessonId();
   const lesson_id =
     Number(Array.isArray(lessonIdParam) ? lessonIdParam[0] : lessonIdParam) || 0;
   const isLessonMode = usePathname()?.startsWith("/lessons/");

@@ -12,11 +12,17 @@ import {
   STICKY_NOTE_COLORS,
   type TStickyNoteColor,
 } from "@/app/board/utils/boardStickyNote";
+import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import type {
   ExcalidrawImperativeAPI,
   ToolType,
 } from "@excalidraw/excalidraw/types";
+import {
+  BOARD_DEFAULT_STROKE_COLOR,
+  BOARD_DEFAULT_STROKE_WIDTH,
+} from "@/app/board/utils/boardEditorDefaults";
 import { FC, useCallback, useEffect, useRef, useState } from "react";
+import { BoardExerciseIntroTip } from "./BoardExerciseIntroTip";
 import { BoardChromeFlyout } from "./BoardChromeFlyout";
 import {
   BoardReactionsPanel,
@@ -32,6 +38,7 @@ import {
   IconDiamond,
   IconEllipse,
   IconEraser,
+  IconExercise,
   IconHand,
   IconImage,
   IconLaser,
@@ -54,18 +61,38 @@ import styles from "./boardHolst.module.css";
 type TProps = {
   api: ExcalidrawImperativeAPI | null;
   onComment?: () => void;
+  onOpenExercise?: () => void;
+  exercisePlaceActive?: boolean;
 };
 
 type TFlyout =
   | "templates"
   | "sticky"
   | "shapes"
+  | "pen"
   | "stamp"
   | "reactions"
   | "more"
   | null;
 
 type TPlacePayload = TBoardPlaceGhostPayload;
+
+/** Excalidraw STROKE_WIDTH.thin / bold / extraBold */
+const PEN_WIDTHS = [
+  { value: 1, label: "Тонкое" },
+  { value: 2, label: "Среднее" },
+  { value: 4, label: "Толстое" },
+] as const;
+
+const PEN_COLORS = [
+  "#1e1e1e",
+  "#e03131",
+  "#2f9e44",
+  "#1971c2",
+  "#f08c00",
+  "#9c36b5",
+  "#ffffff",
+] as const;
 
 const setTool = (
   api: ExcalidrawImperativeAPI,
@@ -89,9 +116,16 @@ const isChromeTarget = (target: Element) =>
       target.closest?.("[class*='topIsland']"),
   );
 
-export const BoardLeftToolbar: FC<TProps> = ({ api, onComment }) => {
+export const BoardLeftToolbar: FC<TProps> = ({
+  api,
+  onComment,
+  onOpenExercise,
+  exercisePlaceActive = false,
+}) => {
   const [activeTool, setActiveTool] = useState<string>("selection");
   const [flyout, setFlyout] = useState<TFlyout>(null);
+  const [strokeWidth, setStrokeWidth] = useState(BOARD_DEFAULT_STROKE_WIDTH);
+  const [strokeColor, setStrokeColor] = useState(BOARD_DEFAULT_STROKE_COLOR);
   const [placePayload, setPlacePayload] = useState<TPlacePayload | null>(null);
   const [placeCursor, setPlaceCursor] = useState<{ x: number; y: number } | null>(
     null,
@@ -100,17 +134,32 @@ export const BoardLeftToolbar: FC<TProps> = ({ api, onComment }) => {
   const templatesRef = useRef<HTMLButtonElement>(null);
   const stickyRef = useRef<HTMLButtonElement>(null);
   const shapesRef = useRef<HTMLButtonElement>(null);
+  const penRef = useRef<HTMLButtonElement>(null);
   const stampRef = useRef<HTMLButtonElement>(null);
   const reactionsRef = useRef<HTMLButtonElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
+  const exerciseRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!api) {
       return;
     }
-    setActiveTool(api.getAppState().activeTool.type);
-    return api.onChange((_elements, appState) => {
-      setActiveTool(appState.activeTool.type);
+    const appState = api.getAppState();
+    setActiveTool(appState.activeTool.type);
+    setStrokeWidth(
+      Number(appState.currentItemStrokeWidth) || BOARD_DEFAULT_STROKE_WIDTH,
+    );
+    setStrokeColor(
+      String(appState.currentItemStrokeColor || BOARD_DEFAULT_STROKE_COLOR),
+    );
+    return api.onChange((_elements, next) => {
+      setActiveTool(next.activeTool.type);
+      setStrokeWidth(
+        Number(next.currentItemStrokeWidth) || BOARD_DEFAULT_STROKE_WIDTH,
+      );
+      setStrokeColor(
+        String(next.currentItemStrokeColor || BOARD_DEFAULT_STROKE_COLOR),
+      );
     });
   }, [api]);
 
@@ -185,7 +234,7 @@ export const BoardLeftToolbar: FC<TProps> = ({ api, onComment }) => {
         insertStickyNote(api, payload.color, point);
       } else if (payload.kind === "emoji") {
         insertBoardEmojiStamp(api, payload.emoji, payload.fontSize, point);
-      } else {
+      } else if (payload.kind === "image") {
         void insertBoardImageFromUrl(api, payload.url, {
           maxSize: payload.maxSize,
           animated: payload.animated,
@@ -219,6 +268,59 @@ export const BoardLeftToolbar: FC<TProps> = ({ api, onComment }) => {
       setActiveTool(type);
     },
     [api, clearPlace],
+  );
+
+  const pickPen = useCallback(() => {
+    if (!api) {
+      return;
+    }
+    clearPlace();
+    const appState = api.getAppState();
+    const width =
+      Number(appState.currentItemStrokeWidth) || BOARD_DEFAULT_STROKE_WIDTH;
+    // Prefer a thin pen when opening the tool for the first time this session
+    // if Excalidraw still has an extra-bold default from shapes.
+    const nextWidth = width >= 4 ? BOARD_DEFAULT_STROKE_WIDTH : width;
+    api.updateScene({
+      appState: {
+        currentItemStrokeWidth: nextWidth,
+        currentItemStrokeColor:
+          appState.currentItemStrokeColor || BOARD_DEFAULT_STROKE_COLOR,
+      },
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+    setTool(api, "freedraw");
+    setActiveTool("freedraw");
+    setStrokeWidth(nextWidth);
+    setFlyout((value) => (value === "pen" ? null : "pen"));
+  }, [api, clearPlace]);
+
+  const setPenWidth = useCallback(
+    (value: number) => {
+      if (!api) return;
+      api.updateScene({
+        appState: { currentItemStrokeWidth: value },
+        captureUpdate: CaptureUpdateAction.NEVER,
+      });
+      setStrokeWidth(value);
+      setTool(api, "freedraw");
+      setActiveTool("freedraw");
+    },
+    [api],
+  );
+
+  const setPenColor = useCallback(
+    (color: string) => {
+      if (!api) return;
+      api.updateScene({
+        appState: { currentItemStrokeColor: color },
+        captureUpdate: CaptureUpdateAction.NEVER,
+      });
+      setStrokeColor(color);
+      setTool(api, "freedraw");
+      setActiveTool("freedraw");
+    },
+    [api],
   );
 
   const startCommentPlace = useCallback(() => {
@@ -519,17 +621,74 @@ export const BoardLeftToolbar: FC<TProps> = ({ api, onComment }) => {
         </BoardChromeFlyout>
       ) : null}
 
-      <BoardToolTip content="Перо · P">
+      <BoardToolTip content="Перо · P" isDisabled={flyout === "pen"}>
         <button
+          ref={penRef}
           type="button"
-          className={`${styles.railBtn} ${activeTool === "freedraw" ? styles.railBtnActive : ""}`}
+          className={`${styles.railBtn} ${activeTool === "freedraw" || flyout === "pen" ? styles.railBtnActive : ""}`}
           aria-label="Перо"
+          aria-expanded={flyout === "pen"}
           disabled={disabled}
-          onClick={() => pickTool("freedraw")}
+          onClick={pickPen}
         >
           <IconPen />
         </button>
       </BoardToolTip>
+      {flyout === "pen" ? (
+        <BoardChromeFlyout
+          anchorRef={penRef}
+          className={styles.flyoutPortal}
+          role="menu"
+          aria-label="Перо"
+        >
+          <div className={styles.flyout}>
+            <div className={styles.flyoutLabel}>Толщина</div>
+            <div className={styles.penWidthRow}>
+              {PEN_WIDTHS.map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  className={`${styles.penWidthBtn} ${strokeWidth === item.value ? styles.penWidthBtnActive : ""}`}
+                  aria-label={item.label}
+                  aria-pressed={strokeWidth === item.value}
+                  title={item.label}
+                  onClick={() => setPenWidth(item.value)}
+                >
+                  <span
+                    className={styles.penWidthPreview}
+                    style={{ height: Math.max(2, item.value) }}
+                  />
+                </button>
+              ))}
+            </div>
+            <div className={styles.flyoutLabel}>Цвет</div>
+            <div className={styles.colorGrid}>
+              {PEN_COLORS.map((color) => (
+                <button
+                  key={color}
+                  type="button"
+                  className={styles.colorSwatch}
+                  style={{
+                    backgroundColor: color,
+                    outline:
+                      strokeColor.toLowerCase() === color
+                        ? "2px solid #3f28c6"
+                        : undefined,
+                    outlineOffset: 1,
+                    borderColor:
+                      color === "#ffffff" || color === "#1e1e1e"
+                        ? "#d0d0d8"
+                        : color,
+                  }}
+                  aria-label={`Цвет ${color}`}
+                  aria-pressed={strokeColor.toLowerCase() === color}
+                  onClick={() => setPenColor(color)}
+                />
+              ))}
+            </div>
+          </div>
+        </BoardChromeFlyout>
+      ) : null}
 
       <BoardToolTip content="Секция — нарисовать фрейм">
         <button
@@ -573,6 +732,34 @@ export const BoardLeftToolbar: FC<TProps> = ({ api, onComment }) => {
           <IconComment />
         </button>
       </BoardToolTip>
+
+      <BoardToolTip
+        content={
+          exercisePlaceActive
+            ? "Перетащите интерактивное задание на холст · Esc — отмена"
+            : "Интерактивное задание"
+        }
+      >
+        <button
+          ref={exerciseRef}
+          type="button"
+          className={`${styles.railBtn} ${exercisePlaceActive ? styles.railBtnActive : ""}`}
+          aria-label="Интерактивное задание"
+          aria-pressed={exercisePlaceActive}
+          disabled={disabled || !onOpenExercise}
+          onClick={() => {
+            setFlyout(null);
+            clearPlace();
+            onOpenExercise?.();
+          }}
+        >
+          <IconExercise />
+        </button>
+      </BoardToolTip>
+      <BoardExerciseIntroTip
+        anchorRef={exerciseRef}
+        enabled={Boolean(onOpenExercise) && !disabled}
+      />
 
       <BoardToolTip
         content={

@@ -20,6 +20,15 @@
   opacity: 0.9;
 }
 
+/* Hide teacher chrome until this editor (or its toolbar) is focused. */
+.editorWithToolbar:not(:focus-within) .toolbar {
+  display: none !important;
+}
+
+.editorWithToolbar:focus-within .toolbar {
+  display: flex !important;
+}
+
 .toolbar {
   position: sticky !important;
   top: 0 !important;

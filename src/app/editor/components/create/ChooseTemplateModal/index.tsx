@@ -60,7 +60,10 @@ export const ChooseTemplateModal: FC<TProps> = ({
       onClose={() => setIsVisible(false)}
       scrollBehavior="outside"
       hideCloseButton
-      classNames={{ wrapper: OVERLAY_ABOVE_HEADER_Z_CLASS }}
+      classNames={{
+        wrapper: OVERLAY_ABOVE_HEADER_Z_CLASS,
+        backdrop: OVERLAY_ABOVE_HEADER_Z_CLASS,
+      }}
     >
       <ModalContent>
         <ModalHeader className="relative px-4 pr-12 py-3 sm:py-4">

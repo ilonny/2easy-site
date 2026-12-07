@@ -6,7 +6,7 @@ import { TTextStickerData } from "../../editor/TextSticker/types";
 import Zoom from "react-medium-image-zoom";
 import "react-medium-image-zoom/dist/styles.css";
 import { useExAnswer } from "@/app/editor/hooks/useExAnswer";
-import { useParams } from "next/navigation";
+import { useEditorLessonId } from "@/app/editor/hooks/useEditorLessonId";
 import { AuthContext } from "@/auth";
 
 type TProps = {
@@ -33,7 +33,7 @@ export const TextChecklistExView: FC<TProps> = ({
   const image = data?.images?.[0];
   const editorImage = data?.editorImages?.[0];
 
-  const lesson_id = useParams()?.id;
+  const lesson_id = useEditorLessonId();
   const profile = useContext(AuthContext)?.profile;
   const student_id = profile?.studentId;
   const isTeacher = profile?.role_id === 2 || profile?.role_id === 1;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useContext, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { AuthContext } from "@/auth";
@@ -8,10 +9,32 @@ import { withLogin } from "@/auth/hooks/withLogin";
 import { useBoardEditorChrome } from "@/app/board/hooks/useBoardEditorChrome";
 import { BoardEditorChrome } from "@/app/board/components/BoardEditorChrome";
 import { BoardEditModeBanner } from "@/app/board/components/BoardEditModeBanner";
-import { BoardLeftToolbar } from "@/app/board/components/holst/BoardLeftToolbar";
-import { BoardTopBar } from "@/app/board/components/holst/BoardTopBar";
 import { useBoardTimer } from "@/app/board/hooks/useBoardTimer";
 import { T } from "@/i18n/T";
+
+const BoardExercisesLayer = dynamic(
+  () =>
+    import("@/app/board/components/BoardExercisesLayer").then(
+      (mod) => mod.BoardExercisesLayer,
+    ),
+  { ssr: false },
+);
+
+const BoardLeftToolbar = dynamic(
+  () =>
+    import("@/app/board/components/holst/BoardLeftToolbar").then(
+      (mod) => mod.BoardLeftToolbar,
+    ),
+  { ssr: false },
+);
+
+const BoardTopBar = dynamic(
+  () =>
+    import("@/app/board/components/holst/BoardTopBar").then(
+      (mod) => mod.BoardTopBar,
+    ),
+  { ssr: false },
+);
 
 export default function BoardRealtimePage() {
   withLogin();
@@ -29,6 +52,8 @@ export default function BoardRealtimePage() {
   const [boardApi, setBoardApi] = useState<ExcalidrawImperativeAPI | null>(
     null,
   );
+  const [exercisePickerOpen, setExercisePickerOpen] = useState(false);
+  const [exercisePlaceActive, setExercisePlaceActive] = useState(false);
   const isEditMode = isCatalogTeacherFlow && !isLessonMode;
 
   const { editor, isEditorReady, editorKey } =
@@ -137,9 +162,25 @@ export default function BoardRealtimePage() {
           {/* Rail lives below chrome so it cannot overlap the top islands.
               Keep this wrapper non-hittable so empty space reaches the canvas. */}
           <div className="pointer-events-none relative min-h-0 flex-1">
-            <BoardLeftToolbar api={boardApi} />
+            <BoardLeftToolbar
+              api={boardApi}
+              onOpenExercise={
+                isTeacher ? () => setExercisePickerOpen(true) : undefined
+              }
+              exercisePlaceActive={exercisePlaceActive}
+            />
           </div>
         </div>
+        <BoardExercisesLayer
+          api={boardApi}
+          board={board}
+          isTeacher={isTeacher}
+          isEditMode={isEditMode}
+          participants={editor.participants}
+          pickerOpen={exercisePickerOpen}
+          onPickerOpenChange={setExercisePickerOpen}
+          onPlaceActiveChange={setExercisePlaceActive}
+        />
       </div>
     </div>
   );

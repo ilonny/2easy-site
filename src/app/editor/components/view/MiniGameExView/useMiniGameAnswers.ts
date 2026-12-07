@@ -3,7 +3,7 @@
 import { useExAnswer } from "@/app/editor/hooks/useExAnswer";
 import { getExerciseAnswerAccess } from "@/app/editor/helpers/exerciseAnswerAccess";
 import { AuthContext } from "@/auth";
-import { useParams } from "next/navigation";
+import { useEditorLessonId } from "@/app/editor/hooks/useEditorLessonId";
 import {
   useCallback,
   useContext,
@@ -36,7 +36,7 @@ export function useMiniGameAnswers({
 }: TArgs) {
   const { profile } = useContext(AuthContext);
   const isTeacher = profile?.role_id === 2 || profile?.role_id === 1;
-  const lesson_id = useParams()?.id;
+  const lesson_id = useEditorLessonId();
   const student_id = profile?.studentId;
   const ex_id = data?.id;
 

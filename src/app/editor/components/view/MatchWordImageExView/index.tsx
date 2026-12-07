@@ -16,7 +16,7 @@ import Draggable from "react-draggable";
 import { AuthContext } from "@/auth";
 import Zoom from "react-medium-image-zoom";
 import "react-medium-image-zoom/dist/styles.css";
-import { useParams } from "next/navigation";
+import { useEditorLessonId } from "@/app/editor/hooks/useEditorLessonId";
 import { useExAnswer } from "@/app/editor/hooks/useExAnswer";
 import { TMatchWordImageData } from "../../editor/MatchWordImage/types";
 import { T } from "@/i18n/T";
@@ -383,7 +383,7 @@ export const MatchWordImageExView: FC<TProps> = ({
   const [dropHint, setDropHint] = useState(false);
   const isTeacher = profile?.role_id === 2 || profile?.role_id === 1;
 
-  const lesson_id = useParams()?.id;
+  const lesson_id = useEditorLessonId();
   const student_id = profile?.studentId;
   const ex_id = data?.id;
   const viewType = data?.viewType === "input" ? "input" : "drag";

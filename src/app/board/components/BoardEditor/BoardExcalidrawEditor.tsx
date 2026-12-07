@@ -25,6 +25,7 @@ import { useAutoFinalizeLineTool } from "../../hooks/useAutoFinalizeLineTool";
 import { useDisableBrowserHistorySwipe } from "../../hooks/useDisableBrowserHistorySwipe";
 import { TextFormatBar } from "../TextFormatBar";
 import { BoardAnimatedMediaOverlay } from "../BoardAnimatedMediaOverlay";
+import { BoardGridLayer } from "../BoardGridLayer";
 import { useVisibleBoardFiles } from "../../hooks/useVisibleBoardFiles";
 import { T } from "@/i18n/T";
 import { TBoardCursor, TBoardSnapshot } from "../../types";
@@ -169,11 +170,15 @@ export const BoardExcalidrawEditor: FC<TProps> = ({
         api.getAppState(),
       );
 
+      const localAppState = api.getAppState();
       isApplyingRemoteRef.current = true;
       api.updateScene({
         elements: reconciled,
         appState: {
           ...mergeBoardEditorAppState(remoteSnapshot.appState as Record<string, unknown>),
+          // Keep local view prefs — merge defaults would force grid/bg back on.
+          gridModeEnabled: false,
+          viewBackgroundColor: localAppState.viewBackgroundColor,
           ...(isRealtime
             ? {
                 collaborators: buildBoardCollaboratorsMap(cursorsRef.current),
@@ -310,6 +315,8 @@ export const BoardExcalidrawEditor: FC<TProps> = ({
 
   return (
     <div className={styles.editorWrap} data-board-editor-wrap ref={editorWrapRef}>
+      {/* Behind Excalidraw: covered by white exercise cards, not by pen ink. */}
+      <BoardGridLayer api={excalidrawAPI} containerRef={editorWrapRef} />
       <TextFormatBar api={excalidrawAPI} editorWrapRef={editorWrapRef} />
       {imageProgress?.loading ? (
         <div className={styles.imageProgress}>
@@ -325,9 +332,10 @@ export const BoardExcalidrawEditor: FC<TProps> = ({
         key={excalidrawKey}
         excalidrawAPI={handleExcalidrawAPI}
         initialData={excalidrawInitialData}
-        gridModeEnabled
         // Presentational only: renders the standalone laser toolbar button.
         isCollaborating
+        // Visual grid is BoardGridLayer behind the tree. Native grid off.
+        gridModeEnabled={false}
         onChange={handleChange}
         onPointerUpdate={isRealtime ? handlePointerUpdate : undefined}
         UIOptions={{

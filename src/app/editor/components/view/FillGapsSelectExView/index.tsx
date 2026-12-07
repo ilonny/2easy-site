@@ -16,7 +16,7 @@ import { AuthContext } from "@/auth";
 import Zoom from "react-medium-image-zoom";
 import "react-medium-image-zoom/dist/styles.css";
 import { useExAnswer } from "@/app/editor/hooks/useExAnswer";
-import { useParams } from "next/navigation";
+import { useEditorLessonId } from "@/app/editor/hooks/useEditorLessonId";
 import {
   collectGapIds,
   computeSelectWrapperMinWidth,
@@ -185,7 +185,7 @@ export const FillGapsSelectExView: FC<TProps> = ({
 
   const isTeacher = profile?.role_id === 2 || profile?.role_id === 1;
 
-  const lesson_id = useParams()?.id;
+  const lesson_id = useEditorLessonId();
   const student_id = profile?.studentId;
   const ex_id = data?.id;
   const { writeAnswer, answers, getAnswers, resetSeq } = useExAnswer({

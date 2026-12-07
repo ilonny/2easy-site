@@ -108,6 +108,11 @@ const runUpstream = async (
   authorization: string,
   apiBase: string,
 ) => {
+  // Always request omit_files=1 — binaries are served via /board/files.
+  // Mark omitted up front so early /api/board-files calls don't wait on an
+  // empty hub and return {} while the scene stream is still parsing.
+  hub.filesOmitted = true;
+
   const upstream = await fetch(`${apiBase}/board?id=${boardId}&omit_files=1`, {
     headers: {
       Authorization: authorization,
@@ -236,8 +241,12 @@ export const readBoardLiteFile = async (
   });
 };
 
-export const hubOmitsFiles = (boardId: number, authorization: string) =>
-  !!hubs.get(hubKey(boardId, authorization))?.filesOmitted;
+/** True when the hub has no local binaries (missing hub or omit_files mode). */
+export const hubOmitsFiles = (boardId: number, authorization: string) => {
+  const hub = hubs.get(hubKey(boardId, authorization));
+  if (!hub) return true;
+  return !!hub.filesOmitted;
+};
 
 const liteFiles = (data: unknown) => {
   if (!data || typeof data !== "object") return data;

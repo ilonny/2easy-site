@@ -16,7 +16,16 @@ import {
   ModalBody,
   ModalContent,
 } from "@nextui-org/react";
-import { FC, useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+import { FC, useCallback, useEffect, useMemo, useState } from "react";
+
+const BoardExercisesLayer = dynamic(
+  () =>
+    import("@/app/board/components/BoardExercisesLayer").then(
+      (mod) => mod.BoardExercisesLayer,
+    ),
+  { ssr: false },
+);
 
 type TProps = {
   isOpen: boolean;
@@ -30,6 +39,7 @@ type TProps = {
   studentId?: number;
   lessonSessionId?: number;
   isTeacher?: boolean;
+  knownStudents?: Array<{ id: number; name: string }>;
 };
 
 export const BoardEditorModal: FC<TProps> = ({
@@ -43,11 +53,14 @@ export const BoardEditorModal: FC<TProps> = ({
   studentId,
   lessonSessionId,
   isTeacher = false,
+  knownStudents = [],
 }) => {
   const boardId = board?.id;
   const [boardApi, setBoardApi] = useState<ExcalidrawImperativeAPI | null>(
     null,
   );
+  const [exercisePickerOpen, setExercisePickerOpen] = useState(false);
+  const [exercisePlaceActive, setExercisePlaceActive] = useState(false);
   const { editor, isEditorReady, editorKey } =
     useBoardEditorChrome({
       boardId,
@@ -56,6 +69,20 @@ export const BoardEditorModal: FC<TProps> = ({
       isHost,
       editorKeyPrefix: "lesson-board-editor",
     });
+
+  const boardForExercises = useMemo(() => {
+    const live = editor.board || board || null;
+    if (!live) return null;
+    let next = live;
+    if (lessonId && !live.lesson_id && !live.anchor_lesson_id) {
+      next = { ...next, lesson_id: lessonId, anchor_lesson_id: lessonId };
+    }
+    // Individual lesson boards need the selected student for shared answers.
+    if (studentId && !next.scope_student_id) {
+      next = { ...next, scope_student_id: studentId };
+    }
+    return next;
+  }, [board, editor.board, lessonId, studentId]);
 
   const handleClose = useCallback(async () => {
     if (editor.mode === "realtime" && isHost) {
@@ -117,9 +144,28 @@ export const BoardEditorModal: FC<TProps> = ({
               boardId={boardId || 0}
             />
             <div className="pointer-events-none relative min-h-0 flex-1">
-              <BoardLeftToolbar api={boardApi} />
+              <BoardLeftToolbar
+                api={boardApi}
+                onOpenExercise={
+                  isTeacher ? () => setExercisePickerOpen(true) : undefined
+                }
+                exercisePlaceActive={exercisePlaceActive}
+              />
             </div>
           </div>
+          {isOpen ? (
+            <BoardExercisesLayer
+              api={boardApi}
+              board={boardForExercises}
+              isTeacher={isTeacher}
+              isEditMode={mode === "solo"}
+              participants={editor.participants}
+              knownStudents={knownStudents}
+              pickerOpen={exercisePickerOpen}
+              onPickerOpenChange={setExercisePickerOpen}
+              onPlaceActiveChange={setExercisePlaceActive}
+            />
+          ) : null}
         </ModalBody>
       </ModalContent>
     </Modal>

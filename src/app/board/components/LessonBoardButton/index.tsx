@@ -26,6 +26,7 @@ type TProps = {
   lessonSessionId?: number;
   onOpenChange?: (open: boolean) => void;
   lessonTimer?: TUseLessonTimer | null;
+  knownStudents?: Array<{ id: number; name: string }>;
 };
 
 const BoardIcon = () => (
@@ -44,6 +45,7 @@ export const LessonBoardButton: FC<TProps> = ({
   lessonSessionId,
   onOpenChange,
   lessonTimer = null,
+  knownStudents = [],
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [board, setBoard] = useState<TBoard | null>(null);
@@ -155,6 +157,7 @@ export const LessonBoardButton: FC<TProps> = ({
         studentId={studentIdForBoard}
         lessonSessionId={lessonSessionId}
         isTeacher={isTeacher}
+        knownStudents={knownStudents}
       />
     </>
   );

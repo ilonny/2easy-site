@@ -20,6 +20,19 @@
   user-select: none;
 }
 
+/* Sit above BoardGridLayer; stay transparent so white exercise cards + ink work. */
+.editorWrap :global(.excalidraw) {
+  position: relative;
+  z-index: 1;
+  background: transparent !important;
+}
+
+.editorWrap :global(.excalidraw) .drop-zone,
+.editorWrap :global(.excalidraw) .excalidraw__canvas.static,
+.editorWrap :global(.excalidraw) .excalidraw__canvas.interactive {
+  background: transparent !important;
+}
+
 .editorLoading {
   display: flex;
   flex-direction: column;
