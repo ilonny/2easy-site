@@ -138,6 +138,7 @@ export const BoardStickersGifsPanel: FC<TStickersGifsProps> = ({
     }
 
     const controller = new AbortController();
+    let cancelled = false;
     const delay = trimmed ? 320 : 0;
     const timer = window.setTimeout(() => {
       void (async () => {
@@ -152,23 +153,23 @@ export const BoardStickersGifsPanel: FC<TStickersGifsProps> = ({
                 : await fetchTrendingGifs(24, controller.signal).catch(
                     async (err) => {
                       // Trending is flaky in some networks — fall back to a search.
-                      if (controller.signal.aborted) throw err;
+                      if (controller.signal.aborted || cancelled) throw err;
                       return searchGifs("funny", 24, controller.signal);
                     },
                   );
 
-          if (controller.signal.aborted) return;
+          if (cancelled || controller.signal.aborted) return;
           if (!trimmed) {
             cacheRef.current[cacheKey] = list;
           }
           setItems(list);
           setError(null);
         } catch (err) {
-          if (controller.signal.aborted) return;
+          if (cancelled || controller.signal.aborted) return;
           setItems([]);
           setError("Не удалось загрузить. Попробуйте ещё раз.");
         } finally {
-          if (!controller.signal.aborted) {
+          if (!cancelled) {
             setLoading(false);
           }
         }
@@ -176,6 +177,7 @@ export const BoardStickersGifsPanel: FC<TStickersGifsProps> = ({
     }, delay);
 
     return () => {
+      cancelled = true;
       controller.abort();
       window.clearTimeout(timer);
     };
@@ -298,6 +300,14 @@ export const BoardStickersGifsPanel: FC<TStickersGifsProps> = ({
                     loading="lazy"
                     referrerPolicy="no-referrer"
                     draggable={false}
+                    onError={(event) => {
+                      const img = event.currentTarget;
+                      if (item.url && img.src !== item.url) {
+                        img.src = item.url;
+                        return;
+                      }
+                      img.style.visibility = "hidden";
+                    }}
                   />
                 </button>
               ))

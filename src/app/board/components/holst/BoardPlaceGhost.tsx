@@ -14,6 +14,8 @@ export type TBoardPlaceGhostPayload =
       previewUrl?: string;
       maxSize: number;
       animated?: boolean;
+      naturalWidth?: number;
+      naturalHeight?: number;
     }
   | { kind: "exercise"; title?: string };
 

@@ -85,7 +85,7 @@ export const insertBoardEmojiStamp = (
 export const BOARD_ANIMATED_CUSTOM_DATA = { boardAnimated: true } as const;
 
 const guessMime = (blob: Blob, url: string, mimeHint?: string) => {
-  if (blob.type) {
+  if (blob.type && blob.type !== "application/octet-stream") {
     return blob.type;
   }
   if (mimeHint) {
@@ -98,7 +98,22 @@ const guessMime = (blob: Blob, url: string, mimeHint?: string) => {
   if (lower.includes(".png")) {
     return "image/png";
   }
+  if (lower.includes(".jpg") || lower.includes(".jpeg")) {
+    return "image/jpeg";
+  }
   return "image/gif";
+};
+
+const fetchMediaBlob = async (url: string) => {
+  const response = await fetch(url, { cache: "force-cache" });
+  if (!response.ok) {
+    throw new Error(`media fetch failed: ${response.status}`);
+  }
+  const blob = await response.blob();
+  if (!blob.size) {
+    throw new Error("empty media");
+  }
+  return { blob, contentType: response.headers.get("content-type") || undefined };
 };
 
 /** Insert a remote image/GIF/sticker as an Excalidraw image element. */
@@ -110,25 +125,36 @@ export const insertBoardImageFromUrl = async (
     mimeHint?: string;
     animated?: boolean;
     at?: { x: number; y: number };
+    naturalWidth?: number;
+    naturalHeight?: number;
   },
 ) => {
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`media fetch failed: ${response.status}`);
-  }
-  const blob = await response.blob();
+  const { blob, contentType } = await fetchMediaBlob(url);
   const dataURL = await blobToDataURL(blob);
   if (!dataURL) {
     throw new Error("empty media");
   }
-  const natural = await measureDataUrl(dataURL);
+
+  let naturalWidth = options?.naturalWidth || 0;
+  let naturalHeight = options?.naturalHeight || 0;
+  if (!naturalWidth || !naturalHeight) {
+    try {
+      const measured = await measureDataUrl(dataURL);
+      naturalWidth = measured.width;
+      naturalHeight = measured.height;
+    } catch {
+      naturalWidth = naturalWidth || 200;
+      naturalHeight = naturalHeight || 200;
+    }
+  }
+
   const size = fitSize(
-    natural.width,
-    natural.height,
+    naturalWidth,
+    naturalHeight,
     options?.maxSize ?? 240,
   );
   const fileId = crypto.randomUUID() as FileId;
-  const mimeType = guessMime(blob, url, options?.mimeHint);
+  const mimeType = guessMime(blob, url, options?.mimeHint || contentType);
   const animated =
     options?.animated === true ||
     mimeType === "image/gif" ||
@@ -141,6 +167,12 @@ export const insertBoardImageFromUrl = async (
     created: Date.now(),
     lastRetrieved: Date.now(),
   };
+
+  // Drop empty stubs with the same id so addFiles actually installs bytes.
+  const existing = api.getFiles() as Record<string, { dataURL?: string } | undefined>;
+  if (existing[fileId] && !existing[fileId]?.dataURL) {
+    delete existing[fileId];
+  }
   api.addFiles([file]);
 
   const point = options?.at || getViewportCenterSceneCoords(api);
@@ -156,25 +188,30 @@ export const insertBoardImageFromUrl = async (
         width: size.width,
         height: size.height,
         status: "saved",
+        scale: [1, 1],
         ...(animated ? { customData: { ...BOARD_ANIMATED_CUSTOM_DATA } } : {}),
       },
     ],
     { regenerateIds: false },
   );
 
-  const elementsWithMeta = animated
-    ? newElements.map((element) =>
-        element.type === "image"
-          ? {
-              ...element,
-              customData: {
-                ...(element.customData || {}),
-                ...BOARD_ANIMATED_CUSTOM_DATA,
-              },
-            }
-          : element,
-      )
-    : newElements;
+  const elementsWithMeta = newElements.map((element) => {
+    if (element.type !== "image") {
+      return element;
+    }
+    return {
+      ...element,
+      fileId,
+      status: "saved" as const,
+      scale: (element.scale as [number, number] | undefined) || [1, 1],
+      customData: animated
+        ? {
+            ...(element.customData || {}),
+            ...BOARD_ANIMATED_CUSTOM_DATA,
+          }
+        : element.customData,
+    };
+  });
 
   api.updateScene({
     elements: [...api.getSceneElementsIncludingDeleted(), ...elementsWithMeta],
@@ -187,4 +224,9 @@ export const insertBoardImageFromUrl = async (
     },
     captureUpdate: CaptureUpdateAction.IMMEDIATELY,
   });
+
+  // Ensure Excalidraw's image cache picks up the file after the element lands.
+  if (!api.getFiles()[fileId]?.dataURL) {
+    api.addFiles([file]);
+  }
 };

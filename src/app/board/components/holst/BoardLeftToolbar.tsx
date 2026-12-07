@@ -22,6 +22,7 @@ import {
   BOARD_DEFAULT_STROKE_WIDTH,
 } from "@/app/board/utils/boardEditorDefaults";
 import { FC, useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "react-toastify";
 import { BoardExerciseIntroTip } from "./BoardExerciseIntroTip";
 import { BoardChromeFlyout } from "./BoardChromeFlyout";
 import {
@@ -239,6 +240,13 @@ export const BoardLeftToolbar: FC<TProps> = ({
           maxSize: payload.maxSize,
           animated: payload.animated,
           at: point,
+          naturalWidth: payload.naturalWidth,
+          naturalHeight: payload.naturalHeight,
+        }).catch((error) => {
+          console.error(error);
+          toast("Не удалось поставить стикер/GIF на доску", {
+            type: "error",
+          });
         });
       }
       setActiveTool("selection");
@@ -806,6 +814,8 @@ export const BoardLeftToolbar: FC<TProps> = ({
                   previewUrl: item.previewUrl,
                   maxSize: tab === "stickers" ? 200 : 260,
                   animated: true,
+                  naturalWidth: item.width,
+                  naturalHeight: item.height,
                 },
                 cursor,
               )

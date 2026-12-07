@@ -12,6 +12,8 @@ type TGifSnapRaw = {
   title?: string;
   url?: string;
   preview_url?: string;
+  thumbnail_url?: string;
+  preview?: string;
   animated_preview?: { url?: string };
   width?: number;
   height?: number;
@@ -26,35 +28,73 @@ const giphyIdFromGifSnapId = (id: string) => {
   return match?.[1] || null;
 };
 
+/** Hosts that frequently time out from our network / server — skip when alternatives exist. */
+const isUnreliableHost = (raw: string) => {
+  try {
+    const host = new URL(raw).hostname.toLowerCase();
+    return host === "klipy.com" || host.endsWith(".klipy.com");
+  } catch {
+    return true;
+  }
+};
+
+const firstReliable = (...candidates: Array<string | undefined | null>) => {
+  for (const value of candidates) {
+    const url = String(value || "").trim();
+    if (!url) continue;
+    if (isUnreliableHost(url)) continue;
+    return url;
+  }
+  // Last resort: even unreliable hosts, so the item is still selectable.
+  for (const value of candidates) {
+    const url = String(value || "").trim();
+    if (url) return url;
+  }
+  return "";
+};
+
+/** Prefer one canonical Giphy URL so every user hits the same shared cache key. */
 const preferBrowserFriendlyUrl = (
   raw: TGifSnapRaw,
   fallback: string,
 ): string => {
-  const animated = String(raw.animated_preview?.url || "").trim();
-  if (animated) {
-    return animated;
-  }
   const id = String(raw.id || "");
   const giphyId = giphyIdFromGifSnapId(id);
-  if (giphyId) {
-    return `https://media2.giphy.com/media/${giphyId}/giphy.webp`;
+  const giphyWebp = giphyId
+    ? `https://media2.giphy.com/media/${giphyId}/giphy.webp`
+    : "";
+
+  // Strip tracking query from animated_preview so it matches server normalize.
+  let animated = String(raw.animated_preview?.url || "").trim();
+  if (animated && giphyId) {
+    animated = giphyWebp;
   }
-  return fallback;
+
+  return firstReliable(
+    giphyWebp,
+    animated,
+    raw.preview_url,
+    raw.thumbnail_url,
+    raw.preview,
+    fallback,
+    raw.url,
+  );
 };
 
 const mapItem = (raw: TGifSnapRaw): TGifSnapItem | null => {
   const remoteUrl = String(raw.url || "").trim();
-  if (!remoteUrl) return null;
+  if (!remoteUrl && !raw.id) return null;
   const previewRemote = preferBrowserFriendlyUrl(
     raw,
-    String(raw.preview_url || remoteUrl),
+    String(raw.preview_url || raw.thumbnail_url || raw.preview || remoteUrl),
   );
-  const insertRemote = preferBrowserFriendlyUrl(raw, remoteUrl);
+  const insertRemote = preferBrowserFriendlyUrl(raw, remoteUrl || previewRemote);
+  if (!insertRemote) return null;
   return {
-    id: String(raw.id ?? remoteUrl),
+    id: String(raw.id ?? insertRemote),
     title: String(raw.title || "GIF"),
     url: boardMediaProxyUrl(insertRemote),
-    previewUrl: boardMediaProxyUrl(previewRemote),
+    previewUrl: boardMediaProxyUrl(previewRemote || insertRemote),
     width: Number(raw.width) || 200,
     height: Number(raw.height) || 200,
   };
