@@ -261,17 +261,20 @@ export const BoardStickersGifsPanel: FC<TStickersGifsProps> = ({
             onMouseDown={(event) => event.stopPropagation()}
           >
             <input
+              type="text"
               className={styles.mediaSearchInput}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               onPointerDown={(event) => {
                 event.stopPropagation();
-                event.currentTarget.focus();
+                event.currentTarget.focus({ preventScroll: true });
               }}
               onMouseDown={(event) => {
                 event.stopPropagation();
-                event.currentTarget.focus();
+                event.currentTarget.focus({ preventScroll: true });
               }}
+              onKeyDown={(event) => event.stopPropagation()}
+              onKeyUp={(event) => event.stopPropagation()}
               placeholder={
                 tab === "stickers" ? "Поиск стикеров…" : "Поиск GIF…"
               }

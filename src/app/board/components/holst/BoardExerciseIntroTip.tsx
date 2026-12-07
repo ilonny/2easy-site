@@ -1,5 +1,6 @@
 "use client";
 
+import { getBoardFlyoutHost } from "@/app/board/utils/boardChromePortal";
 import { readFromLocalStorage, writeToLocalStorage } from "@/auth/utils";
 import {
   FC,
@@ -125,6 +126,6 @@ export const BoardExerciseIntroTip: FC<TProps> = ({ anchorRef, enabled }) => {
         Понятно
       </button>
     </div>,
-    document.body,
+    getBoardFlyoutHost(),
   );
 };

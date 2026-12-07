@@ -125,7 +125,10 @@ export const BoardEditorModal: FC<TProps> = ({
               onApiChange={setBoardApi}
             />
           ) : null}
-          <div className="pointer-events-none absolute inset-0 z-20 flex flex-col">
+          <div
+            className="pointer-events-none absolute inset-0 z-20 flex flex-col"
+            data-board-chrome-root=""
+          >
             <BoardTopBar
               title={board?.title || <T k="boards.myBoards" />}
               api={boardApi}
@@ -152,6 +155,11 @@ export const BoardEditorModal: FC<TProps> = ({
                 exercisePlaceActive={exercisePlaceActive}
               />
             </div>
+            {/* Inside ModalContent so sticker/GIF search is not React-Aria-inert. */}
+            <div
+              data-board-flyout-host=""
+              className="pointer-events-none absolute inset-0 z-[60]"
+            />
           </div>
           {isOpen ? (
             <BoardExercisesLayer

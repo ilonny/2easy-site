@@ -1,5 +1,6 @@
 "use client";
 
+import { getBoardFlyoutHost } from "@/app/board/utils/boardChromePortal";
 import {
   Children,
   cloneElement,
@@ -160,7 +161,7 @@ export const BoardToolTip: FC<TProps> = ({
             >
               {content}
             </div>,
-            document.body,
+            getBoardFlyoutHost(),
           )
         : null}
     </>

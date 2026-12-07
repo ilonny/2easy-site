@@ -135,7 +135,10 @@ export default function BoardRealtimePage() {
             onApiChange={setBoardApi}
           />
         ) : null}
-        <div className="pointer-events-none absolute inset-0 z-20 flex flex-col">
+        <div
+          className="pointer-events-none absolute inset-0 z-20 flex flex-col"
+          data-board-chrome-root=""
+        >
           {isEditMode ? (
             <div className="pointer-events-auto shrink-0">
               <BoardEditModeBanner />
@@ -170,6 +173,11 @@ export default function BoardRealtimePage() {
               exercisePlaceActive={exercisePlaceActive}
             />
           </div>
+          {/* Inside chrome (and lesson Modal) so flyouts are not React-Aria-inert. */}
+          <div
+            data-board-flyout-host=""
+            className="pointer-events-none absolute inset-0 z-[60]"
+          />
         </div>
         <BoardExercisesLayer
           api={boardApi}

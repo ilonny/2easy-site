@@ -1,8 +1,9 @@
 "use client";
 
+import { getBoardFlyoutHost } from "@/app/board/utils/boardChromePortal";
+import type { TStickyNoteColor } from "@/app/board/utils/boardStickyNote";
 import { FC, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import type { TStickyNoteColor } from "@/app/board/utils/boardStickyNote";
 
 export type TBoardPlaceGhostPayload =
   | { kind: "comment" }
@@ -49,6 +50,8 @@ export const BoardPlaceGhost: FC<TProps> = ({ payload, initialPos = null }) => {
   if (!pos || typeof document === "undefined") {
     return null;
   }
+
+  const host = getBoardFlyoutHost();
 
   const size =
     payload.kind === "sticky"
@@ -148,6 +151,6 @@ export const BoardPlaceGhost: FC<TProps> = ({ payload, initialPos = null }) => {
         />
       )}
     </div>,
-    document.body,
+    host,
   );
 };

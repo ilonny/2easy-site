@@ -1,5 +1,6 @@
 "use client";
 
+import { getBoardFlyoutHost } from "@/app/board/utils/boardChromePortal";
 import {
   FC,
   ReactNode,
@@ -28,8 +29,9 @@ type TPos = {
 };
 
 /**
- * Holst-like tool flyout portaled to document.body so a scrollable left rail
- * on short/landscape touch screens does not clip panels.
+ * Holst-like tool flyout portaled into the board chrome host (inside the
+ * lesson Modal when present) so a scrollable left rail does not clip panels
+ * and React Aria inert does not block search inputs.
  */
 export const BoardChromeFlyout: FC<TProps> = ({
   anchorRef,
@@ -40,6 +42,11 @@ export const BoardChromeFlyout: FC<TProps> = ({
   "aria-label": ariaLabel,
 }) => {
   const [pos, setPos] = useState<TPos | null>(null);
+  const [host, setHost] = useState<HTMLElement | null>(null);
+
+  useLayoutEffect(() => {
+    setHost(getBoardFlyoutHost());
+  }, []);
 
   useLayoutEffect(() => {
     const update = () => {
@@ -82,7 +89,7 @@ export const BoardChromeFlyout: FC<TProps> = ({
     };
   }, [anchorRef, preferBottom]);
 
-  if (!pos || typeof document === "undefined") {
+  if (!pos || !host) {
     return null;
   }
 
@@ -104,6 +111,6 @@ export const BoardChromeFlyout: FC<TProps> = ({
     >
       {children}
     </div>,
-    document.body,
+    host,
   );
 };
