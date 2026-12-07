@@ -6,15 +6,12 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { AuthContext } from "@/auth";
 import { withLogin } from "@/auth/hooks/withLogin";
 import { useBoardEditorChrome } from "@/app/board/hooks/useBoardEditorChrome";
-import { BoardCloseButton } from "@/app/board/components/BoardCloseButton";
 import { BoardEditorChrome } from "@/app/board/components/BoardEditorChrome";
 import { BoardEditModeBanner } from "@/app/board/components/BoardEditModeBanner";
-import { BoardParticipantsList } from "@/app/board/components/BoardParticipantsList";
-import { BoardSessionTools } from "@/app/board/components/BoardSessionTools";
-import { BoardStartLessonButton } from "@/app/board/components/BoardStartLessonButton";
+import { BoardLeftToolbar } from "@/app/board/components/holst/BoardLeftToolbar";
+import { BoardTopBar } from "@/app/board/components/holst/BoardTopBar";
 import { useBoardTimer } from "@/app/board/hooks/useBoardTimer";
 import { T } from "@/i18n/T";
-import { Button } from "@nextui-org/react";
 
 export default function BoardRealtimePage() {
   withLogin();
@@ -92,7 +89,7 @@ export default function BoardRealtimePage() {
 
   if (loadError) {
     return (
-      <div className="fixed inset-0 z-[2] flex flex-col items-center justify-center gap-4 bg-white px-6 text-center">
+      <div className="fixed inset-0 z-[2] flex flex-col items-center justify-center gap-4 bg-[#f2f2f4] px-6 text-center">
         <p><T k="boards.loadError" /></p>
         <button type="button" onClick={handleClose}>
           <T k="common.back" defaultText="Назад" />
@@ -102,47 +99,7 @@ export default function BoardRealtimePage() {
   }
 
   return (
-    <div className="fixed inset-0 z-[2] flex flex-col bg-white">
-      {isEditMode ? <BoardEditModeBanner /> : null}
-
-      <div className="relative flex shrink-0 flex-wrap items-center gap-2 border-b border-default-200 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3 pt-[max(0.625rem,env(safe-area-inset-top))]">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:gap-3">
-          <p className="min-w-0 max-w-full truncate text-sm font-medium sm:text-base">{title}</p>
-          {isEditMode && board ? (
-            <BoardStartLessonButton
-              board={board}
-              onLessonStarted={handleStartLesson}
-            />
-          ) : null}
-          {showBackToEdit ? (
-            <Button
-              color="default"
-              size="sm"
-              variant="flat"
-              className="shrink-0 touch-manipulation"
-              onPress={handleBackToEdit}
-            >
-              <T k="boards.backToEdit" />
-            </Button>
-          ) : null}
-        </div>
-        <div className="flex shrink-0 items-center overflow-visible py-0.5 pr-12">
-          {!isEditMode ? (
-            <BoardParticipantsList
-              api={boardApi}
-              participants={editor.participants}
-              cursors={editor.cursors}
-              variant={isTeacher ? "teacher" : "student"}
-            />
-          ) : null}
-        </div>
-        <BoardCloseButton
-          variant="header"
-          className="z-30"
-          onClick={handleClose}
-        />
-      </div>
-
+    <div className="fixed inset-0 z-[2] flex flex-col bg-[#f2f2f4]">
       <div className="relative flex min-h-0 flex-1 flex-col">
         {boardId ? (
           <BoardEditorChrome
@@ -153,14 +110,36 @@ export default function BoardRealtimePage() {
             onApiChange={setBoardApi}
           />
         ) : null}
-        {authReady ? (
-          <BoardSessionTools
-            timer={boardTimer}
+        <div className="pointer-events-none absolute inset-0 z-20 flex flex-col">
+          {isEditMode ? (
+            <div className="pointer-events-auto shrink-0">
+              <BoardEditModeBanner />
+            </div>
+          ) : null}
+          <BoardTopBar
+            title={title}
+            api={boardApi}
+            onClose={handleClose}
+            isEditMode={isEditMode}
+            board={board}
+            onLessonStarted={handleStartLesson}
+            showBackToEdit={showBackToEdit}
+            onBackToEdit={handleBackToEdit}
+            showParticipants={!isEditMode}
+            participants={editor.participants}
+            cursors={editor.cursors}
+            participantsVariant={isTeacher ? "teacher" : "student"}
+            timer={authReady ? boardTimer : null}
             isTeacher={isTeacher}
             lessonId={Number(board?.lesson_id || board?.anchor_lesson_id || 0)}
             boardId={boardId}
           />
-        ) : null}
+          {/* Rail lives below chrome so it cannot overlap the top islands.
+              Keep this wrapper non-hittable so empty space reaches the canvas. */}
+          <div className="pointer-events-none relative min-h-0 flex-1">
+            <BoardLeftToolbar api={boardApi} />
+          </div>
+        </div>
       </div>
     </div>
   );

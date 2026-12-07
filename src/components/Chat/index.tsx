@@ -48,6 +48,11 @@ type TProps = {
   /** Board that is not tied to a lesson. Messages stay with that board. */
   boardId?: number;
   className?: string;
+  /**
+   * `inline` — panel replaces the FAB in-place (lesson floating tools).
+   * `fixed` — keep the trigger, portal the panel (board Holst top bar).
+   */
+  panelPlacement?: "inline" | "fixed";
 };
 
 const ChatFabIcon = () => (
@@ -75,6 +80,7 @@ export const Chat: FC<TProps> = ({
   isTeacher = false,
   boardId = 0,
   className,
+  panelPlacement = "inline",
 }) => {
   const boardChat = boardId > 0 && !lesson_id;
   const [isOpen, setIsOpen] = useState(false);
@@ -320,17 +326,26 @@ export const Chat: FC<TProps> = ({
     return () => window.clearTimeout(timer);
   }, [replyTo, editing, inputKey, pendingAttachments.length]);
 
+  const label = i18n.t("lessons.lessonChat");
+  const trigger = (
+    <LessonToolTrigger
+      label={<T k="lessons.lessonChat" />}
+      ariaLabel={label}
+      icon={<ChatFabIcon />}
+      onClick={() => {
+        if (isOpen) {
+          setIsOpen(false);
+          clearComposerMode();
+          return;
+        }
+        handleOpen();
+      }}
+      className={className}
+    />
+  );
+
   if (!isOpen) {
-    const label = i18n.t("lessons.lessonChat");
-    return (
-      <LessonToolTrigger
-        label={<T k="lessons.lessonChat" />}
-        ariaLabel={label}
-        icon={<ChatFabIcon />}
-        onClick={handleOpen}
-        className={className}
-      />
-    );
+    return trigger;
   }
 
   const placeholder = editing
@@ -350,14 +365,15 @@ export const Chat: FC<TProps> = ({
     draft ||
     (!editing && pendingAttachments.length > 0 ? "\u200b" : "");
 
+  const panelClassName =
+    panelPlacement === "fixed"
+      ? `${styles.chatRoot} ${styles.chatRootFixedBoard}`
+      : isDesktop
+        ? styles.chatRootDesktop
+        : `${styles.chatRoot} ${styles.chatRootFixed}`;
+
   const panel = (
-    <div
-      className={
-        isDesktop
-          ? styles.chatRootDesktop
-          : `${styles.chatRoot} ${styles.chatRootFixed}`
-      }
-    >
+    <div className={panelClassName}>
       <input
         ref={fileInputRef}
         type="file"
@@ -434,6 +450,19 @@ export const Chat: FC<TProps> = ({
       />
     </div>
   );
+
+  // Fixed placement (board top bar): keep trigger, portal panel above the canvas.
+  if (panelPlacement === "fixed") {
+    if (typeof document === "undefined") {
+      return trigger;
+    }
+    return (
+      <>
+        {trigger}
+        {createPortal(panel, document.body)}
+      </>
+    );
+  }
 
   // Desktop: in-flow in the tools stack. Mobile: portal above fixed header.
   if (isDesktop || typeof document === "undefined") {

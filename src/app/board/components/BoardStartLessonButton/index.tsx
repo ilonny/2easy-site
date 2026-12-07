@@ -11,11 +11,13 @@ import { T } from "@/i18n/T";
 type TProps = {
   board: TBoard;
   onLessonStarted: () => void;
+  className?: string;
 };
 
 export const BoardStartLessonButton: React.FC<TProps> = ({
   board,
   onLessonStarted,
+  className,
 }) => {
   const { checkSubscription } = useCheckSubscription();
   const [modalVisible, setModalVisible] = useState(false);
@@ -43,7 +45,7 @@ export const BoardStartLessonButton: React.FC<TProps> = ({
       <Button
         color="primary"
         size="sm"
-        className="shrink-0"
+        className={["shrink-0", className].filter(Boolean).join(" ")}
         isLoading={isStarting}
         onPress={onPressButton}
       >

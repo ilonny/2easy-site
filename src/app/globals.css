@@ -547,8 +547,32 @@ body[data-lesson-board-open] .site-header-root {
   display: none !important;
 }
 
-/* Board editor: block macOS Chrome/Safari two-finger swipe = browser back/forward.
+/* Board editor: Holst-like touch + trackpad hygiene.
+ * - block browser back/forward swipe
+ * - kill page pinch/pan so Excalidraw owns gestures (two-finger pan/zoom)
  * !important beats Excalidraw's pointerenter/leave inline overscrollBehaviorX toggle. */
 html[data-board-editor-open] {
+  overscroll-behavior: none !important;
   overscroll-behavior-x: none !important;
+  touch-action: none;
+}
+
+html[data-board-editor-open] body {
+  overscroll-behavior: none !important;
+  touch-action: none;
+}
+
+/* Scrollable Holst chrome (rail / media pickers) may pan vertically. */
+html[data-board-editor-open] [data-board-touch-scroll] {
+  touch-action: pan-y;
+}
+
+/* Keep Holst-like board chrome uncluttered — hide site transfer toast over the canvas. */
+html[data-board-editor-open] body > div > div.fixed.bottom-4.left-4,
+html[data-board-editor-open] body [class*="fixed bottom-4 left-4"] {
+  display: none !important;
+}
+
+body[data-lesson-board-open] [class*="fixed bottom-4 left-4"] {
+  display: none !important;
 }

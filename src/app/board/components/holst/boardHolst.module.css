@@ -1,0 +1,848 @@
+.topBar {
+  position: relative;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: 0 0 auto;
+  min-height: 56px;
+  padding: 10px 12px;
+  padding-top: max(10px, env(safe-area-inset-top));
+  background: transparent;
+  pointer-events: none;
+}
+
+.topBar > * {
+  pointer-events: auto;
+}
+
+.topCluster {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.topIsland {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow:
+    0 1px 2px rgba(16, 24, 40, 0.06),
+    0 4px 16px rgba(16, 24, 40, 0.08);
+}
+
+.titleInput {
+  min-width: 0;
+  max-width: 220px;
+  height: 32px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #1f1f29;
+  font-size: 14px;
+  font-weight: 600;
+  outline: none;
+}
+
+.titleInput:hover,
+.titleInput:focus {
+  background: #f4f4f8;
+}
+
+.iconBtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #3a3a48;
+  cursor: pointer;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+}
+
+.iconBtn:hover:not(:disabled) {
+  background: #f1f1f6;
+  color: #1f1f29;
+}
+
+.iconBtn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.iconBtnActive {
+  background: #ece9ff;
+  color: #4f3cc9;
+}
+
+.shareBtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 10px;
+  background: #5b4cdb;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgba(91, 76, 219, 0.35);
+}
+
+.shareBtn:hover {
+  background: #4f40c7;
+}
+
+.zoomLabel {
+  position: relative;
+  min-width: 52px;
+  height: 32px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #3a3a48;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.zoomLabel:hover {
+  background: #f1f1f6;
+}
+
+.leftRail {
+  position: absolute;
+  top: 50%;
+  left: max(10px, env(safe-area-inset-left));
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  /* Parent chrome layer is pointer-events: none — re-enable hits on the rail. */
+  pointer-events: auto;
+  /* Parent is the canvas region below top chrome — never use full viewport height. */
+  max-height: calc(100% - 16px);
+  padding: 6px;
+  /* Holst keeps a vertical left rail on phones/tablets — do not flip to a bottom bar.
+   * Flyouts are portaled to body, so the rail can scroll on short/landscape screens. */
+  overflow-x: hidden;
+  overflow-y: auto;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow:
+    0 1px 2px rgba(16, 24, 40, 0.06),
+    0 8px 24px rgba(16, 24, 40, 0.1);
+  transform: translateY(-50%);
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
+.shareBtnLabel {
+  display: inline;
+}
+
+.shareBtnIcon {
+  display: none;
+}
+
+.zoomIsland {
+  display: flex;
+}
+
+/* Marker class — hidden in the compact media query below. */
+
+.leftRail::-webkit-scrollbar {
+  display: none;
+}
+
+.flyoutPortal {
+  pointer-events: auto;
+}
+
+.flyoutPortal .flyout,
+.flyoutPortal .shapesFlyout,
+.flyoutPortal .mediaPanel,
+.flyoutPortal .mediaPanelWide,
+.flyoutPortal .moreFlyout {
+  position: static;
+  left: auto;
+  top: auto;
+  bottom: auto;
+  max-height: min(70vh, calc(100dvh - 24px));
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
+.railBtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #3a3a48;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+}
+
+/* Clicks must hit the <button>, not the SVG path (breaks on some browsers/touch). */
+.railBtn svg,
+.railBtn img,
+.shapesCell svg,
+.iconBtn svg {
+  pointer-events: none;
+}
+
+.railBtn:hover:not(:disabled) {
+  background: #f1f1f6;
+  color: #1f1f29;
+}
+
+.railBtn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.railBtnActive {
+  background: #ece9ff;
+  color: #4f3cc9;
+}
+
+.railDivider {
+  width: 24px;
+  height: 1px;
+  margin: 4px 0;
+  background: #e8e8ef;
+}
+
+.flyout {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 10px);
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 160px;
+  padding: 8px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow:
+    0 1px 2px rgba(16, 24, 40, 0.06),
+    0 10px 28px rgba(16, 24, 40, 0.14);
+  pointer-events: auto;
+}
+
+.flyoutItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #2f2f3a;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+}
+
+.flyoutItem:hover,
+.flyoutItemActive {
+  background: #f1f1f6;
+}
+
+.mediaPanel {
+  position: absolute;
+  bottom: 0;
+  left: calc(100% + 10px);
+  z-index: 50;
+  width: 220px;
+  padding: 10px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow:
+    0 1px 2px rgba(16, 24, 40, 0.06),
+    0 10px 28px rgba(16, 24, 40, 0.14);
+  pointer-events: auto;
+}
+
+.mediaPanelWide {
+  position: absolute;
+  bottom: 0;
+  left: calc(100% + 10px);
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 292px;
+  max-height: min(520px, 70vh);
+  padding: 10px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow:
+    0 1px 2px rgba(16, 24, 40, 0.06),
+    0 10px 28px rgba(16, 24, 40, 0.14);
+  pointer-events: auto;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mediaPanelTitle {
+  margin: 0 0 6px;
+  color: #6b6b78;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.reactionGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.reactionBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.reactionBtn:hover {
+  background: #f1f1f6;
+}
+
+.mediaTabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 2px;
+  border-radius: 10px;
+  background: #f4f4f8;
+}
+
+.mediaTabs3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 4px;
+  padding: 2px;
+  border-radius: 10px;
+  background: #f4f4f8;
+}
+
+.reactionGridHolst {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.reactionStamp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border: none;
+  border-radius: 12px;
+  background: #f6f6f9;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.12s ease, transform 0.12s ease;
+}
+
+.reactionStamp:hover {
+  background: #ece9ff;
+  transform: scale(1.04);
+}
+
+.shapesFlyout {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 10px);
+  z-index: 50;
+  padding: 8px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow:
+    0 1px 2px rgba(16, 24, 40, 0.06),
+    0 10px 28px rgba(16, 24, 40, 0.14);
+  pointer-events: auto;
+}
+
+.shapesGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 36px);
+  gap: 4px;
+}
+
+.shapesCell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #3a3a48;
+  cursor: pointer;
+}
+
+.tipHost {
+  position: relative;
+  display: inline-flex;
+}
+
+.shapesCell:hover,
+.shapesCellActive {
+  background: #f1f1f6;
+  color: #4f3cc9;
+}
+
+.moreFlyout {
+  position: absolute;
+  bottom: 0;
+  left: calc(100% + 10px);
+  z-index: 50;
+  display: grid;
+  grid-template-columns: repeat(2, 36px);
+  gap: 4px;
+  padding: 8px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow:
+    0 1px 2px rgba(16, 24, 40, 0.06),
+    0 10px 28px rgba(16, 24, 40, 0.14);
+  pointer-events: auto;
+}
+
+.mediaTab {
+  height: 30px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #5c5c6a;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mediaTabActive {
+  background: #fff;
+  color: #2f2f3a;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
+}
+
+.mediaSearch {
+  display: flex;
+  gap: 6px;
+}
+
+.mediaSearchInput {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid #e4e4ec;
+  border-radius: 8px;
+  background: #fff;
+  color: #2f2f3a;
+  font-size: 13px;
+  outline: none;
+}
+
+.mediaSearchInput:focus {
+  border-color: #b7aef0;
+}
+
+.mediaSearchBtn {
+  height: 32px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 8px;
+  background: #ece9ff;
+  color: #4f3cc9;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mediaGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  overflow: auto;
+  max-height: 280px;
+  padding-right: 2px;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mediaThumb {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: none;
+  border-radius: 10px;
+  background: #f4f4f8;
+  cursor: pointer;
+  padding: 0;
+}
+
+.mediaThumb:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.mediaThumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.mediaStatus {
+  grid-column: 1 / -1;
+  padding: 24px 8px;
+  color: #7a7a88;
+  font-size: 13px;
+  text-align: center;
+}
+
+.mediaCredit {
+  color: #9a9aa8;
+  font-size: 10px;
+  text-align: right;
+}
+
+.colorGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 28px);
+  gap: 8px;
+  padding: 4px;
+}
+
+.colorSwatch {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.colorSwatch:hover {
+  transform: scale(1.06);
+}
+
+.sharePanel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 50;
+  width: min(360px, calc(100vw - 24px));
+  padding: 14px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow:
+    0 1px 2px rgba(16, 24, 40, 0.06),
+    0 16px 40px rgba(16, 24, 40, 0.16);
+}
+
+/* Narrow touch: keep share panel clear of the left rail, banner and top islands. */
+@media (max-width: 960px), (max-height: 500px) {
+  .sharePanel {
+    position: fixed;
+    top: max(132px, calc(env(safe-area-inset-top) + 120px));
+    right: max(8px, env(safe-area-inset-right));
+    left: max(64px, env(safe-area-inset-left));
+    width: auto;
+    max-width: 360px;
+    margin-left: auto;
+  }
+}
+
+.menuWrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.menuPanel {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 60;
+  width: min(280px, calc(100vw - 24px));
+  padding: 6px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow:
+    0 1px 2px rgba(16, 24, 40, 0.06),
+    0 16px 40px rgba(16, 24, 40, 0.16);
+}
+
+/* Narrow touch: keep board menu clear of the left tool rail. */
+@media (max-width: 960px), (max-height: 500px) {
+  .menuPanel {
+    position: fixed;
+    top: max(132px, calc(env(safe-area-inset-top) + 120px));
+    left: max(64px, env(safe-area-inset-left));
+    right: auto;
+    width: min(280px, calc(100vw - 72px));
+  }
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #1f1f29;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menuItem:hover:not(:disabled) {
+  background: #f1f1f6;
+}
+
+.menuItem:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.menuItemIcon {
+  display: inline-flex;
+  width: 18px;
+  justify-content: center;
+  color: #6b6b7a;
+  font-size: 13px;
+}
+
+.menuItemMeta {
+  margin-left: auto;
+  color: #8a8a98;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.menuDivider {
+  height: 1px;
+  margin: 4px 6px;
+  background: #ececf2;
+}
+
+.menuSubpanel {
+  margin: 0 0 4px;
+  padding: 4px;
+  border-radius: 8px;
+  background: #f7f7fa;
+}
+
+.shareTitle {
+  margin: 0 0 10px;
+  color: #1f1f29;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.shareHint {
+  margin: 0 0 12px;
+  color: #6b6b7a;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.shareParticipants {
+  margin: 0;
+  padding: 0 0 0 18px;
+  color: #1f1f29;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+@media (pointer: coarse) {
+  .railBtn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .iconBtn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .reactionStamp,
+  .reactionBtn,
+  .shapesCell {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* Phones + tablet portrait; short landscape (phone landscape is often >720 wide).
+ * Full chrome (title + zoom + share label) needs ~960px+ to stay on one row. */
+@media (max-width: 960px), (max-height: 500px) {
+  /* Holst phone: single compact top row — never wrap under the left rail. */
+  .topBar {
+    flex-wrap: nowrap;
+    gap: 6px;
+    min-height: 48px;
+    padding: 6px 8px;
+    padding-top: max(6px, env(safe-area-inset-top));
+  }
+
+  .topCluster {
+    gap: 4px;
+  }
+
+  .topCluster:first-child {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .topCluster:last-child {
+    flex: 0 0 auto;
+  }
+
+  /* Title lives in the document title / menu — drop it to keep one Holst-like row. */
+  .titleInput {
+    display: none;
+  }
+
+  .topIsland {
+    padding: 2px;
+    gap: 0;
+  }
+
+  .shareBtn {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+  }
+
+  .shareBtnLabel {
+    display: none;
+  }
+
+  .shareBtnIcon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .zoomIsland,
+  .hideOnNarrow {
+    display: none;
+  }
+
+  .startLessonBtn {
+    max-width: 76px;
+    min-width: 0 !important;
+    height: 36px !important;
+    padding: 0 8px !important;
+    font-size: 11px !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .backToEditBtn {
+    max-width: 76px;
+    min-width: 0 !important;
+    padding: 0 8px !important;
+    font-size: 11px !important;
+  }
+
+  .iconBtn {
+    width: 36px;
+    height: 36px;
+  }
+
+  /* Keep Holst-style vertical left rail; only tighten for short viewports. */
+  .leftRail {
+    left: max(8px, env(safe-area-inset-left));
+    max-height: calc(100% - 12px);
+    padding: 4px;
+    gap: 1px;
+  }
+
+  .flyout,
+  .shapesFlyout,
+  .mediaPanel,
+  .mediaPanelWide,
+  .moreFlyout {
+    left: calc(100% + 8px);
+  }
+
+  .mediaPanelWide {
+    width: min(292px, calc(100vw - 72px));
+    max-height: min(480px, calc(100dvh - 120px));
+  }
+}
+
+@media (max-height: 560px) {
+  .leftRail {
+    top: 8px;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    max-height: none;
+    height: auto;
+    padding: 3px;
+    gap: 0;
+    transform: none;
+  }
+
+  .railBtn {
+    width: 36px;
+    height: 36px;
+  }
+}

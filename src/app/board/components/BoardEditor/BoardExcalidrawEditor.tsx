@@ -22,10 +22,9 @@ import { buildBoardCollaboratorsMap } from "../../utils/boardTeacherCursor";
 import { multiplayerBoardSyncAdapter } from "../../sync/MultiplayerBoardSyncAdapter";
 import { BOARD_CURSOR_THROTTLE_MS } from "../../constants";
 import { useAutoFinalizeLineTool } from "../../hooks/useAutoFinalizeLineTool";
-import { useBoardToolbarContainer } from "../../hooks/useBoardToolbarContainer";
 import { useDisableBrowserHistorySwipe } from "../../hooks/useDisableBrowserHistorySwipe";
-import { BoardStickyNoteButton } from "../BoardStickyNoteButton";
 import { TextFormatBar } from "../TextFormatBar";
+import { BoardAnimatedMediaOverlay } from "../BoardAnimatedMediaOverlay";
 import { useVisibleBoardFiles } from "../../hooks/useVisibleBoardFiles";
 import { T } from "@/i18n/T";
 import { TBoardCursor, TBoardSnapshot } from "../../types";
@@ -65,11 +64,11 @@ const sceneEditKey = (elements: readonly unknown[]) => {
 
 const BOARD_UI_TOOLS = {
   image: true,
-  diamond: false,
-  ellipse: false,
-  arrow: false,
-  eraser: false,
-  frame: false,
+  diamond: true,
+  ellipse: true,
+  arrow: true,
+  eraser: true,
+  frame: true,
   embeddable: false,
 } as { image: boolean };
 
@@ -96,10 +95,6 @@ export const BoardExcalidrawEditor: FC<TProps> = ({
   const [excalidrawAPI, setExcalidrawAPI] =
     useState<ExcalidrawImperativeAPI | null>(null);
 
-  const toolbarContainer = useBoardToolbarContainer(
-    excalidrawAPI,
-    editorWrapRef,
-  );
   const imageProgress = useVisibleBoardFiles(excalidrawAPI, boardId);
   useAutoFinalizeLineTool(excalidrawAPI, editorWrapRef);
   useDisableBrowserHistorySwipe();
@@ -316,7 +311,6 @@ export const BoardExcalidrawEditor: FC<TProps> = ({
   return (
     <div className={styles.editorWrap} data-board-editor-wrap ref={editorWrapRef}>
       <TextFormatBar api={excalidrawAPI} editorWrapRef={editorWrapRef} />
-      <BoardStickyNoteButton api={excalidrawAPI} container={toolbarContainer} />
       {imageProgress?.loading ? (
         <div className={styles.imageProgress}>
           <span className={styles.imageSpinner} aria-hidden />
@@ -339,6 +333,10 @@ export const BoardExcalidrawEditor: FC<TProps> = ({
         UIOptions={{
           tools: BOARD_UI_TOOLS,
         }}
+      />
+      <BoardAnimatedMediaOverlay
+        api={excalidrawAPI}
+        containerRef={editorWrapRef}
       />
     </div>
   );

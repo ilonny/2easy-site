@@ -1,4 +1,5 @@
-export const BOARD_BG_COLOR = "#ffffff";
+/** Holst-like light grey canvas (dot/line grid sits on top). */
+export const BOARD_BG_COLOR = "#f2f2f4";
 
 export const BOARD_DEFAULT_GRID_SIZE = 20;
 export const BOARD_DEFAULT_GRID_STEP = 5;

@@ -5,10 +5,9 @@ import { useBoardEditorChrome } from "@/app/board/hooks/useBoardEditorChrome";
 import {
   BOARD_EDITOR_MODAL_CLASS_NAMES,
 } from "@/app/board/constants";
-import { BoardCloseButton } from "@/app/board/components/BoardCloseButton";
 import { BoardEditorChrome } from "@/app/board/components/BoardEditorChrome";
-import { BoardParticipantsList } from "@/app/board/components/BoardParticipantsList";
-import { BoardSessionTools } from "@/app/board/components/BoardSessionTools";
+import { BoardLeftToolbar } from "@/app/board/components/holst/BoardLeftToolbar";
+import { BoardTopBar } from "@/app/board/components/holst/BoardTopBar";
 import type { TUseLessonTimer } from "@/app/lessons/mediaSync/useLessonTimer";
 import { T } from "@/i18n/T";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
@@ -16,7 +15,6 @@ import {
   Modal,
   ModalBody,
   ModalContent,
-  ModalHeader,
 } from "@nextui-org/react";
 import { FC, useCallback, useEffect, useState } from "react";
 
@@ -89,32 +87,8 @@ export const BoardEditorModal: FC<TProps> = ({
       placement="center"
       classNames={BOARD_EDITOR_MODAL_CLASS_NAMES}
     >
-      <ModalContent className="flex h-full max-h-[100dvh] flex-col rounded-none">
-        <ModalHeader className="relative px-3 py-2.5 pr-14 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-6 sm:py-3 sm:pr-14">
-          <div className="flex w-full min-w-0 items-center gap-2 sm:gap-3">
-            <p className="min-w-0 flex-1 truncate text-sm sm:text-base">
-              {board?.title || <T k="boards.myBoards" />}
-            </p>
-            {mode === "realtime" ? (
-              <div className="flex shrink-0 items-center overflow-visible py-0.5">
-                <BoardParticipantsList
-                  api={boardApi}
-                  participants={editor.participants}
-                  cursors={editor.cursors}
-                  variant={isHost ? "teacher" : "student"}
-                />
-              </div>
-            ) : null}
-          </div>
-          <BoardCloseButton
-            variant="header"
-            className="z-[90]"
-            onClick={() => {
-              void handleClose();
-            }}
-          />
-        </ModalHeader>
-        <ModalBody className="flex min-h-0 flex-1 flex-col relative">
+      <ModalContent className="flex h-full max-h-[100dvh] flex-col rounded-none bg-[#f2f2f4]">
+        <ModalBody className="relative flex min-h-0 flex-1 flex-col !p-0">
           {boardId ? (
             <BoardEditorChrome
               boardId={boardId}
@@ -124,15 +98,28 @@ export const BoardEditorModal: FC<TProps> = ({
               onApiChange={setBoardApi}
             />
           ) : null}
-          {lessonTimer ? (
-            <BoardSessionTools
+          <div className="pointer-events-none absolute inset-0 z-20 flex flex-col">
+            <BoardTopBar
+              title={board?.title || <T k="boards.myBoards" />}
+              api={boardApi}
+              onClose={() => {
+                void handleClose();
+              }}
+              showParticipants={mode === "realtime"}
+              participants={editor.participants}
+              cursors={editor.cursors}
+              participantsVariant={isHost ? "teacher" : "student"}
               timer={lessonTimer}
+              isTeacher={isTeacher}
               lessonId={lessonId}
               studentId={studentId}
               lessonSessionId={lessonSessionId}
-              isTeacher={isTeacher}
+              boardId={boardId || 0}
             />
-          ) : null}
+            <div className="pointer-events-none relative min-h-0 flex-1">
+              <BoardLeftToolbar api={boardApi} />
+            </div>
+          </div>
         </ModalBody>
       </ModalContent>
     </Modal>

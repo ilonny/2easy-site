@@ -1,36 +1,32 @@
-.wrap {
+/* Holst-like participants: compact avatar stack + chevron in the top island. */
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding: 0 4px 0 2px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  color: #3a3a48;
+  transition: background 0.12s ease;
+}
+
+.trigger:hover {
+  background: #f1f1f6;
+}
+
+.trigger:focus-visible {
+  outline: 2px solid #5b4cdb;
+  outline-offset: 1px;
+}
+
+.stack {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
-  overflow: visible;
-}
-
-.teacherBlock {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  flex-shrink: 0;
-  overflow: visible;
-}
-
-.teacherBlockDivider {
-  padding-right: 0.5rem;
-  border-right: 1px solid #e4e4e7;
-}
-
-.teacherLabel {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: #2563eb;
-  white-space: nowrap;
-}
-
-.studentsGroup {
-  display: flex;
-  align-items: center;
-  overflow: visible;
-  padding-left: 2px;
+  flex-direction: row;
 }
 
 .avatar {
@@ -38,114 +34,128 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  width: 2rem;
-  height: 2rem;
+  width: 26px;
+  height: 26px;
   border: 2px solid #fff;
   border-radius: 9999px;
-  color: #fff;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  cursor: pointer;
-  padding: 0;
+  overflow: hidden;
   flex-shrink: 0;
   line-height: 1;
-  overflow: hidden;
-  transition: transform 0.12s ease;
+  box-shadow: 0 0 0 1px rgba(16, 24, 40, 0.06);
 }
 
-.studentsGroup .avatar:not(:first-child) {
-  margin-left: -0.5rem;
-}
-
-.avatar:hover:not(:disabled) {
-  transform: translateY(-1px) scale(1.06);
-  z-index: 1;
-}
-
-.avatar:focus-visible {
-  outline: 2px solid #3f28c6;
-  outline-offset: 1px;
-}
-
-.avatarInactive {
-  cursor: default;
-}
-
-.avatarInactive:hover {
-  transform: none;
+.stack .avatar:not(:first-child) {
+  margin-left: -8px;
 }
 
 .more {
-  background: #6b7280;
-  font-size: 0.75rem;
+  background: #e8e8ef;
+  color: #3a3a48;
+  font-size: 10px;
+  font-weight: 700;
 }
 
-.popover {
-  padding: 0.375rem;
-}
-
-.overflowList {
-  display: flex;
-  flex-direction: column;
-  gap: 0.125rem;
-  max-height: 15rem;
-  overflow-y: auto;
-  min-width: 10rem;
-}
-
-.overflowItem {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  width: 100%;
-  padding: 0.375rem 0.5rem;
-  border-radius: 0.5rem;
-  cursor: pointer;
-  text-align: left;
-}
-
-.overflowItem:hover:not(:disabled) {
-  background: #f4f4f5;
-}
-
-.overflowItem:disabled {
-  cursor: default;
-  opacity: 0.55;
-}
-
-.dot {
-  width: 0.625rem;
-  height: 0.625rem;
-  border-radius: 9999px;
+.chevron {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  color: #6b6b78;
   flex-shrink: 0;
 }
 
-.overflowName {
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 220px;
+  max-width: min(300px, calc(100vw - 24px));
+  max-height: min(320px, 50vh);
+  overflow: auto;
+  padding: 6px;
+}
+
+.panelTitle {
+  margin: 0;
+  padding: 6px 8px 4px;
+  color: #8a8a98;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #1f1f29;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row:hover:not(:disabled) {
+  background: #f1f1f6;
+}
+
+.row:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.rowAvatar {
+  display: inline-flex;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px rgba(16, 24, 40, 0.06);
+}
+
+.rowMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
   min-width: 0;
+  flex: 1;
+}
+
+.rowName {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.875rem;
+  font-size: 13px;
+  font-weight: 600;
 }
 
-@media screen and (max-width: 450px) {
+.rowHint {
+  color: #8a8a98;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.empty {
+  padding: 10px 8px;
+  color: #8a8a98;
+  font-size: 13px;
+}
+
+@media (pointer: coarse) {
+  .trigger {
+    height: 40px;
+    min-width: 44px;
+  }
+
   .avatar {
-    width: 1.75rem;
-    height: 1.75rem;
-    font-size: 0.75rem;
+    width: 28px;
+    height: 28px;
   }
 
-  .teacherLabel {
-    display: none;
-  }
-
-  .teacherBlock {
-    gap: 0.5rem;
-  }
-
-  .wrap {
-    max-width: 100%;
-    overflow: visible;
+  .row {
+    min-height: 44px;
   }
 }

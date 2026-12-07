@@ -1,0 +1,18 @@
+.layer {
+  position: absolute;
+  inset: 0;
+  /* Above Excalidraw canvases (static z1 / interactive z2), below UI chrome (z4). */
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.gif {
+  position: absolute;
+  display: block;
+  max-width: none;
+  pointer-events: none;
+  transform-origin: center center;
+  user-select: none;
+  -webkit-user-drag: none;
+}

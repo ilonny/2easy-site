@@ -1,9 +1,9 @@
 "use client";
 
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import { FC, ReactNode, useCallback, useMemo } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@nextui-org/react";
-import { ResponsiveTooltip } from "@/components/ResponsiveTooltip";
+import { FC, useCallback, useMemo, useState } from "react";
+import { UserAvatar } from "@/components/UserAvatar";
 import { T } from "@/i18n/T";
 import { TBoardCursor, TBoardParticipant } from "../../types";
 import {
@@ -11,13 +11,12 @@ import {
   TBoardParticipantView,
 } from "../../utils/boardParticipants";
 import { getBoardCursorColor } from "../../utils/boardTeacherCursor";
-import { UserAvatar } from "@/components/UserAvatar";
 import styles from "./styles.module.css";
 
 /** Avoid importing @excalidraw/excalidraw here — it touches `navigator` at module load (breaks SSR). */
 const CAPTURE_UPDATE_NEVER = "NEVER" as const;
 
-const MAX_VISIBLE_STUDENT_AVATARS = 3;
+const MAX_STACK = 3;
 
 type TProps = {
   api: ExcalidrawImperativeAPI | null;
@@ -27,84 +26,23 @@ type TProps = {
   variant?: "teacher" | "student";
 };
 
-type TParticipantAvatarProps = {
-  participant: TBoardParticipantView;
-  onFocus: (participant: TBoardParticipantView) => void;
-  className?: string;
-  tooltip?: ReactNode;
-};
-
-const ParticipantAvatar: FC<TParticipantAvatarProps> = ({
-  participant,
-  onFocus,
-  className,
-  tooltip,
-}) => {
-  const canFocus = participant.x != null && participant.y != null;
-
-  return (
-    <ResponsiveTooltip content={tooltip || participant.username}>
-      <button
-        type="button"
-        className={`${styles.avatar} ${!canFocus ? styles.avatarInactive : ""} ${className || ""}`}
-        style={{
-          backgroundColor: participant.avatar
-            ? "transparent"
-            : getBoardCursorColor(participant.isStudent),
-          padding: 0,
-          overflow: "hidden",
-        }}
-        aria-label={
-          typeof tooltip === "string"
-            ? tooltip
-            : participant.username
-        }
-        disabled={!canFocus}
-        onClick={() => onFocus(participant)}
-      >
-        <UserAvatar
-          name={participant.username}
-          avatar={participant.avatar}
-          size={36}
-          style={{
-            backgroundColor: participant.avatar
-              ? undefined
-              : getBoardCursorColor(participant.isStudent),
-            color: "#fff",
-          }}
-        />
-      </button>
-    </ResponsiveTooltip>
-  );
-};
-
-type TTeacherBlockProps = {
-  teacher: TBoardParticipantView;
-  onFocus: (participant: TBoardParticipantView) => void;
-  showLabel?: boolean;
-  withDivider?: boolean;
-};
-
-const TeacherBlock: FC<TTeacherBlockProps> = ({
-  teacher,
-  onFocus,
-  showLabel = true,
-  withDivider = false,
-}) => (
-  <div
-    className={`${styles.teacherBlock} ${withDivider ? styles.teacherBlockDivider : ""}`}
+const ChevronDown = () => (
+  <svg
+    className={styles.chevron}
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    aria-hidden
   >
-    {showLabel ? (
-      <span className={styles.teacherLabel}>
-        <T k="boards.teacher" />
-      </span>
-    ) : null}
-    <ParticipantAvatar
-      participant={teacher}
-      onFocus={onFocus}
-      tooltip={<T k="boards.followTeacher" />}
+    <path
+      d="M15.25 10.75 12 14.25 8.75 10.75"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
     />
-  </div>
+  </svg>
 );
 
 export const BoardParticipantsList: FC<TProps> = ({
@@ -113,23 +51,23 @@ export const BoardParticipantsList: FC<TProps> = ({
   cursors,
   variant = "teacher",
 }) => {
+  const [open, setOpen] = useState(false);
+
   const items = useMemo(
     () => buildBoardParticipantsView(participants, cursors),
     [participants, cursors],
   );
 
-  const teacher = useMemo(
-    () => items.find((item) => !item.isStudent),
-    [items],
-  );
+  const visibleItems = useMemo(() => {
+    if (variant === "student") {
+      const teacher = items.find((item) => !item.isStudent);
+      return teacher ? [teacher] : items.slice(0, 1);
+    }
+    return items;
+  }, [items, variant]);
 
-  const { visibleStudents, overflowStudents } = useMemo(() => {
-    const students = items.filter((item) => item.isStudent);
-    return {
-      visibleStudents: students.slice(0, MAX_VISIBLE_STUDENT_AVATARS),
-      overflowStudents: students.slice(MAX_VISIBLE_STUDENT_AVATARS),
-    };
-  }, [items]);
+  const stack = visibleItems.slice(0, MAX_STACK);
+  const overflow = Math.max(0, visibleItems.length - MAX_STACK);
 
   const focusParticipant = useCallback(
     (participant: TBoardParticipantView) => {
@@ -146,83 +84,142 @@ export const BoardParticipantsList: FC<TProps> = ({
         },
         captureUpdate: CAPTURE_UPDATE_NEVER,
       });
+      setOpen(false);
     },
     [api],
   );
 
-  if (!api) {
-    return null;
-  }
-
-  if (variant === "student") {
-    if (!teacher) {
-      return null;
-    }
-
-    return (
-      <TeacherBlock teacher={teacher} onFocus={focusParticipant} />
-    );
-  }
-
-  if (!items.length) {
+  if (!api || !visibleItems.length) {
     return null;
   }
 
   return (
-    <div className={styles.wrap}>
-      {teacher ? (
-        <TeacherBlock
-          teacher={teacher}
-          onFocus={focusParticipant}
-          showLabel
-          withDivider={visibleStudents.length > 0 || overflowStudents.length > 0}
-        />
-      ) : null}
-      {visibleStudents.length ? (
-        <div className={styles.studentsGroup}>
-          {visibleStudents.map((participant) => (
-            <ParticipantAvatar
-              key={participant.id}
-              participant={participant}
-              onFocus={focusParticipant}
-            />
-          ))}
-        </div>
-      ) : null}
-      {overflowStudents.length ? (
-        <Popover placement="bottom-end" offset={8}>
-          <PopoverTrigger>
-            <button
-              type="button"
-              className={`${styles.avatar} ${styles.more}`}
-              aria-label={`+${overflowStudents.length}`}
-            >
-              +{overflowStudents.length}
-            </button>
-          </PopoverTrigger>
-          <PopoverContent className={styles.popover}>
-            <div className={styles.overflowList}>
-              {overflowStudents.map((participant) => (
-                <button
-                  key={participant.id}
-                  type="button"
-                  className={styles.overflowItem}
-                  disabled={participant.x == null || participant.y == null}
-                  onClick={() => focusParticipant(participant)}
+    <Popover
+      placement="bottom-end"
+      offset={8}
+      isOpen={open}
+      onOpenChange={setOpen}
+    >
+      <PopoverTrigger>
+        <button
+          type="button"
+          className={styles.trigger}
+          aria-label={
+            variant === "student"
+              ? "Участники доски"
+              : `Участники · ${visibleItems.length}`
+          }
+          aria-expanded={open}
+          aria-haspopup="menu"
+        >
+          <span className={styles.stack}>
+            {stack.map((participant, index) => (
+              <span
+                key={participant.id}
+                className={styles.avatar}
+                style={{
+                  zIndex: stack.length - index,
+                  backgroundColor: participant.avatar
+                    ? "transparent"
+                    : getBoardCursorColor(participant.isStudent),
+                }}
+              >
+                <UserAvatar
+                  name={participant.username}
+                  avatar={participant.avatar}
+                  size={22}
+                  style={{
+                    backgroundColor: participant.avatar
+                      ? undefined
+                      : getBoardCursorColor(participant.isStudent),
+                    color: "#fff",
+                  }}
+                />
+              </span>
+            ))}
+            {overflow > 0 ? (
+              <span
+                className={`${styles.avatar} ${styles.more}`}
+                style={{ zIndex: 0 }}
+              >
+                +{overflow}
+              </span>
+            ) : null}
+          </span>
+          <ChevronDown />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="!p-0">
+        <div className={styles.panel} role="menu">
+          <p className={styles.panelTitle}>
+            <T k="boards.participantsButton" defaultText="Участники" />
+          </p>
+          {visibleItems.map((participant) => {
+            const canFocus = participant.x != null && participant.y != null;
+            const roleHint = participant.isStudent
+              ? null
+              : (
+                  <span className={styles.rowHint}>
+                    <T k="boards.teacher" />
+                  </span>
+                );
+            return (
+              <button
+                key={participant.id}
+                type="button"
+                className={styles.row}
+                role="menuitem"
+                disabled={!canFocus}
+                onClick={() => focusParticipant(participant)}
+              >
+                <span
+                  className={styles.rowAvatar}
+                  style={{
+                    backgroundColor: participant.avatar
+                      ? "transparent"
+                      : getBoardCursorColor(participant.isStudent),
+                  }}
                 >
-                  <span
-                    className={styles.dot}
+                  <UserAvatar
+                    name={participant.username}
+                    avatar={participant.avatar}
+                    size={28}
                     style={{
-                      backgroundColor: getBoardCursorColor(participant.isStudent),
+                      backgroundColor: participant.avatar
+                        ? undefined
+                        : getBoardCursorColor(participant.isStudent),
+                      color: "#fff",
                     }}
                   />
-                  <span className={styles.overflowName}>{participant.username}</span>
-                </button>
-              ))}
-            </div>
-          </PopoverContent>
-        </Popover>
-      ) : null}
-    </div>
+                </span>
+                <span className={styles.rowMeta}>
+                  <span className={styles.rowName}>{participant.username}</span>
+                  {roleHint}
+                  {canFocus ? (
+                    <span className={styles.rowHint}>
+                      {participant.isStudent ? (
+                        <T
+                          k="boards.followParticipant"
+                          defaultText="Перейти к курсору"
+                        />
+                      ) : (
+                        <T k="boards.followTeacher" />
+                      )}
+                    </span>
+                  ) : (
+                    <span className={styles.rowHint}>
+                      <T
+                        k="boards.participantIdle"
+                        defaultText="Нет активной позиции"
+                      />
+                    </span>
+                  )}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 };

@@ -1327,7 +1327,12 @@
     "endBoardLesson": "End lesson",
     "backToEdit": "← Back to editing",
     "teacher": "Teacher",
-    "followTeacher": "Go to teacher's cursor"
+    "followTeacher": "Go to teacher's cursor",
+    "followParticipant": "Go to cursor",
+    "participantIdle": "No active position",
+    "share": "Share",
+    "shareHint": "Invite students via \"Start lesson\" or collaborate inside a lesson. Board participants appear nearby.",
+    "shareSoloHint": "You are in editing mode. Click \"Start lesson\" to open collaboration."
   },
   "metadata": {
     "title": "2EASY Interactive",

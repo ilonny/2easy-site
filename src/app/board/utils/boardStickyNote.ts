@@ -55,17 +55,18 @@ const createStickyNoteSkeleton = (
   },
 });
 
-/** Places a sticky at the viewport center. Double-click afterward to type. */
+/** Places a sticky. Defaults to viewport center. Double-click afterward to type. */
 export const insertStickyNote = (
   api: ExcalidrawImperativeAPI,
   color: TStickyNoteColor = DEFAULT_STICKY_COLOR,
+  at?: { x: number; y: number },
 ) => {
-  const center = getViewportCenterSceneCoords(api);
+  const point = at || getViewportCenterSceneCoords(api);
   const newElements = convertToExcalidrawElements(
     [
       createStickyNoteSkeleton(
-        center.x - STICKY_NOTE_WIDTH / 2,
-        center.y - STICKY_NOTE_HEIGHT / 2,
+        point.x - STICKY_NOTE_WIDTH / 2,
+        point.y - STICKY_NOTE_HEIGHT / 2,
         color,
       ),
     ],
@@ -75,10 +76,68 @@ export const insertStickyNote = (
   api.updateScene({
     elements: [...api.getSceneElementsIncludingDeleted(), ...newElements],
     appState: {
-      selectedElementIds: {},
+      selectedElementIds: Object.fromEntries(
+        newElements.map((element) => [element.id, true]),
+      ),
       editingTextElement: null,
       newElement: null,
     },
     captureUpdate: CaptureUpdateAction.IMMEDIATELY,
   });
+
+  return newElements;
+};
+
+const COMMENT_WIDTH = 200;
+const COMMENT_HEIGHT = 140;
+const COMMENT_COLOR: TStickyNoteColor = {
+  background: "#fff9db",
+  stroke: "#fcc419",
+};
+
+/** Holst-like comment card at a scene point (or viewport center). */
+export const insertBoardComment = (
+  api: ExcalidrawImperativeAPI,
+  at?: { x: number; y: number },
+) => {
+  const point = at || getViewportCenterSceneCoords(api);
+  const newElements = convertToExcalidrawElements(
+    [
+      {
+        type: "rectangle" as const,
+        x: point.x - COMMENT_WIDTH / 2,
+        y: point.y - COMMENT_HEIGHT / 2,
+        width: COMMENT_WIDTH,
+        height: COMMENT_HEIGHT,
+        backgroundColor: COMMENT_COLOR.background,
+        strokeColor: COMMENT_COLOR.stroke,
+        fillStyle: "solid" as const,
+        strokeWidth: 1,
+        roughness: 0,
+        roundness: { type: 3 },
+        label: {
+          text: "Комментарий",
+          fontSize: 18,
+          strokeColor: STICKY_NOTE_TEXT_COLOR,
+          textAlign: "center" as const,
+          verticalAlign: "middle" as const,
+        },
+      },
+    ],
+    { regenerateIds: true },
+  );
+
+  api.updateScene({
+    elements: [...api.getSceneElementsIncludingDeleted(), ...newElements],
+    appState: {
+      selectedElementIds: Object.fromEntries(
+        newElements.map((element) => [element.id, true]),
+      ),
+      editingTextElement: null,
+      newElement: null,
+    },
+    captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+  });
+
+  return newElements;
 };
