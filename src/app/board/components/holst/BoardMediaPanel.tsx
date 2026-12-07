@@ -139,22 +139,22 @@ export const BoardStickersGifsPanel: FC<TStickersGifsProps> = ({
 
     const controller = new AbortController();
     let cancelled = false;
-    const delay = trimmed ? 320 : 0;
+    const delay = trimmed ? 220 : 0;
     const timer = window.setTimeout(() => {
       void (async () => {
         try {
           const list =
             tab === "stickers"
               ? trimmed
-                ? await searchStickers(trimmed, 24, controller.signal)
-                : await fetchTrendingStickers(24, controller.signal)
+                ? await searchStickers(trimmed, 16, controller.signal)
+                : await fetchTrendingStickers(16, controller.signal)
               : trimmed
-                ? await searchGifs(trimmed, 24, controller.signal)
-                : await fetchTrendingGifs(24, controller.signal).catch(
+                ? await searchGifs(trimmed, 16, controller.signal)
+                : await fetchTrendingGifs(16, controller.signal).catch(
                     async (err) => {
                       // Trending is flaky in some networks — fall back to a search.
                       if (controller.signal.aborted || cancelled) throw err;
-                      return searchGifs("funny", 24, controller.signal);
+                      return searchGifs("funny", 16, controller.signal);
                     },
                   );
 
@@ -301,12 +301,9 @@ export const BoardStickersGifsPanel: FC<TStickersGifsProps> = ({
                     referrerPolicy="no-referrer"
                     draggable={false}
                     onError={(event) => {
-                      const img = event.currentTarget;
-                      if (item.url && img.src !== item.url) {
-                        img.src = item.url;
-                        return;
-                      }
-                      img.style.visibility = "hidden";
+                      // Do not fall back to the full insert GIF (often multi‑MB) —
+                      // that was causing slow 502s in the search grid.
+                      event.currentTarget.style.visibility = "hidden";
                     }}
                   />
                 </button>

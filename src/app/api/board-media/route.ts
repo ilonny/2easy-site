@@ -34,11 +34,6 @@ const backendBase = () =>
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/**
- * Same-origin board media URL for <img> / fetch.
- * Durable bytes live on our API disk (`/api/board/media/cache` → uploads/board-media).
- * Shared for all users: first open fills the server cache, everyone else reuses it.
- */
 const fetchWithTimeout = async (
   url: string,
   init: RequestInit,
@@ -53,49 +48,52 @@ const fetchWithTimeout = async (
   }
 };
 
+const asImageResponse = (
+  buffer: ArrayBuffer,
+  contentType: string,
+  cacheHeader: string,
+) =>
+  new NextResponse(buffer, {
+    headers: {
+      "Content-Type": contentType || "application/octet-stream",
+      "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800",
+      "X-2easy-Media-Cache": cacheHeader,
+    },
+  });
+
+/** Warm shared API disk cache without blocking the user response. */
+const warmSharedCache = (raw: string) => {
+  try {
+    const warmUrl = new URL(`${backendBase()}/api/board/media/cache`);
+    warmUrl.searchParams.set("url", raw);
+    warmUrl.searchParams.set("redirect", "0");
+    void fetch(warmUrl.toString(), {
+      headers: {
+        Accept: "image/*,*/*",
+        "User-Agent": "2easy-board-media-warm/1.0",
+      },
+      cache: "no-store",
+    }).catch(() => undefined);
+  } catch {
+    /* ignore */
+  }
+};
+
+/**
+ * Same-origin board media for <img> / fetch.
+ * Fast path: CDN. Background: fill shared server disk cache for everyone.
+ */
 export async function GET(req: NextRequest) {
   const raw = req.nextUrl.searchParams.get("url");
   if (!raw || !isAllowedUrl(raw)) {
     return NextResponse.json({ error: "Invalid url" }, { status: 400 });
   }
 
+  // Kick off shared cache fill immediately; do not await.
+  warmSharedCache(raw);
+
+  // 1) CDN first — search grid / insert must not wait on API.
   try {
-    const upstreamUrl = new URL(`${backendBase()}/api/board/media/cache`);
-    upstreamUrl.searchParams.set("url", raw);
-    // Stream bytes through BFF (still fills shared S3/disk for everyone).
-    upstreamUrl.searchParams.set("redirect", "0");
-
-    const upstream = await fetchWithTimeout(
-      upstreamUrl.toString(),
-      {
-        headers: {
-          Accept: "image/*,*/*",
-          "User-Agent": "2easy-board-media/1.0",
-        },
-        // Prefer fresh fill of shared server cache over a stale empty edge miss.
-        cache: "no-store",
-        redirect: "follow",
-      },
-      12_000,
-    );
-
-    if (upstream.ok) {
-      const contentType =
-        upstream.headers.get("content-type") || "application/octet-stream";
-      const buffer = await upstream.arrayBuffer();
-      return new NextResponse(buffer, {
-        headers: {
-          "Content-Type": contentType,
-          "Cache-Control":
-            "public, max-age=86400, stale-while-revalidate=604800",
-          "X-2easy-Media-Cache":
-            upstream.headers.get("x-2easy-media-cache") || "backend",
-        },
-      });
-    }
-
-    // Fallback: direct CDN fetch so the board still works if API cache is down.
-    // no-store — never keep a stale still-frame thumb in the Next cache.
     const direct = await fetchWithTimeout(
       raw,
       {
@@ -104,24 +102,52 @@ export async function GET(req: NextRequest) {
           "User-Agent": "2easy-board-media/1.0",
         },
         cache: "no-store",
+        redirect: "follow",
       },
-      10_000,
+      8_000,
     );
-    if (!direct.ok) {
-      return NextResponse.json({ error: "Upstream failed" }, { status: 502 });
+    if (direct.ok) {
+      const contentType =
+        direct.headers.get("content-type") || "application/octet-stream";
+      return asImageResponse(
+        await direct.arrayBuffer(),
+        contentType,
+        "cdn-warm",
+      );
     }
-    const contentType =
-      direct.headers.get("content-type") || "application/octet-stream";
-    const buffer = await direct.arrayBuffer();
-    return new NextResponse(buffer, {
-      headers: {
-        "Content-Type": contentType,
-        "Cache-Control":
-          "public, max-age=86400, stale-while-revalidate=604800",
-        "X-2easy-Media-Cache": "next-fallback",
-      },
-    });
   } catch {
-    return NextResponse.json({ error: "Proxy failed" }, { status: 502 });
+    /* try shared cache next */
   }
+
+  // 2) Shared server cache (short wait — may already be warm).
+  try {
+    const upstreamUrl = new URL(`${backendBase()}/api/board/media/cache`);
+    upstreamUrl.searchParams.set("url", raw);
+    upstreamUrl.searchParams.set("redirect", "0");
+    const upstream = await fetchWithTimeout(
+      upstreamUrl.toString(),
+      {
+        headers: {
+          Accept: "image/*,*/*",
+          "User-Agent": "2easy-board-media/1.0",
+        },
+        cache: "no-store",
+        redirect: "follow",
+      },
+      4_000,
+    );
+    if (upstream.ok) {
+      const contentType =
+        upstream.headers.get("content-type") || "application/octet-stream";
+      return asImageResponse(
+        await upstream.arrayBuffer(),
+        contentType,
+        upstream.headers.get("x-2easy-media-cache") || "backend",
+      );
+    }
+  } catch {
+    /* fall through */
+  }
+
+  return NextResponse.json({ error: "Proxy failed" }, { status: 502 });
 }
