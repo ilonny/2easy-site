@@ -46,7 +46,7 @@ const defaultValuesStub: TTextDefaultData = {
 };
 
 type TProps = {
-  onSuccess: () => void;
+  onSuccess: (id?: number) => void;
   defaultValues?: any;
   lastSortIndex: number;
   currentSortIndexToShift?: number;
@@ -58,10 +58,8 @@ export const TextDefaultEx: FC<TProps> = ({
   lastSortIndex,
   currentSortIndexToShift,
 }) => {
-  const { isLoading, saveTextDefaultEx, success } = useUploadTextDefaultEx(
-    lastSortIndex,
-    currentSortIndexToShift
-  );
+  const { isLoading, saveTextDefaultEx, success, createdId } =
+    useUploadTextDefaultEx(lastSortIndex, currentSortIndexToShift);
   const { data, changeData, resetData } = useExData<TTextDefaultData>(
     defaultValues || defaultValuesStub
   );
@@ -96,10 +94,10 @@ export const TextDefaultEx: FC<TProps> = ({
 
   useEffect(() => {
     if (success) {
-      onSuccess?.();
+      onSuccess?.(createdId || undefined);
       resetData(defaultValuesStub);
     }
-  }, [onSuccess, success, resetData]);
+  }, [createdId, onSuccess, success, resetData]);
 
   const [isLoaded, setIsLoaded] = useState(false);
 

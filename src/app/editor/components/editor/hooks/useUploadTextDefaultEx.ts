@@ -15,10 +15,12 @@ export const useUploadTextDefaultEx = (
   const lessonId = useEditorLessonId();
   const [isLoading, setIsLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [createdId, setCreatedId] = useState(0);
   const { uploadImages } = useUploadImage();
   const saveTextDefaultEx = useCallback(
     async (data: TTextDefaultData) => {
       setIsLoading(true);
+      setCreatedId(0);
 
       const bgImagesToUpload =
         (data?.images || []).filter(filterImagesToUpload) || [];
@@ -66,6 +68,9 @@ export const useUploadTextDefaultEx = (
         });
         const createdEx = await createdExRes.json();
         if (createdEx?.success) {
+          setCreatedId(
+            Number(createdEx.id || createdEx.data?.id || data.id || 0) || 0,
+          );
           setSuccess(true);
         }
         checkResponse(createdEx);
@@ -78,5 +83,5 @@ export const useUploadTextDefaultEx = (
     [lastSortIndex, lessonId, uploadImages, currentSortIndexToShift],
   );
 
-  return { isLoading, saveTextDefaultEx, success };
+  return { isLoading, saveTextDefaultEx, success, createdId };
 };

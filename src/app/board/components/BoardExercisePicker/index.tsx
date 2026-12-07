@@ -30,8 +30,10 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
+import { toast } from "react-toastify";
 import styles from "./styles.module.css";
 
 type TTab = "current" | "mine" | "twoseasy" | "create";
@@ -97,15 +99,22 @@ export const BoardExercisePicker: FC<TProps> = ({
   );
 
   const createLessonId = boardLessonId || selectedLessonId;
+  /** Snapshot of exercise ids before create — editors often call onSuccess() without id. */
+  const idsBeforeCreateRef = useRef<Set<number>>(new Set());
 
-  const startCreate = useCallback(() => {
-    setChosenExToEdit(null);
-    setChosenTemplate(null);
-    if (createLessonId) {
-      setLessonIdOverride(createLessonId);
-    }
-    setTemplateOpen(true);
-  }, [createLessonId, setLessonIdOverride]);
+  const startCreate = useCallback(
+    (lessonIdArg?: number) => {
+      const lessonId = Number(lessonIdArg || createLessonId || 0);
+      setChosenExToEdit(null);
+      setChosenTemplate(null);
+      if (lessonId > 0) {
+        setSelectedLessonId(lessonId);
+        setLessonIdOverride(lessonId);
+      }
+      setTemplateOpen(true);
+    },
+    [createLessonId, setLessonIdOverride],
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -207,22 +216,83 @@ export const BoardExercisePicker: FC<TProps> = ({
     setSelectedLessonId(0);
   }, [boardLessonId, selectedLesson?.user_id, selectedLessonId, startCreate]);
 
-  const onChooseTemplate = useCallback((template: TTemplate) => {
-    setChosenTemplate(template);
-    setTemplateOpen(false);
-    setEditorOpen(true);
-  }, []);
+  const onChooseTemplate = useCallback(
+    async (template: TTemplate) => {
+      const lessonId = Number(createLessonId || 0);
+      if (lessonId > 0) {
+        try {
+          const list = await fetchLessonList(lessonId);
+          idsBeforeCreateRef.current = new Set(
+            (Array.isArray(list) ? list : [])
+              .map((ex) => Number(ex.id) || 0)
+              .filter(Boolean),
+          );
+        } catch {
+          idsBeforeCreateRef.current = new Set();
+        }
+      } else {
+        idsBeforeCreateRef.current = new Set();
+      }
+      setChosenTemplate(template);
+      setTemplateOpen(false);
+      setEditorOpen(true);
+    },
+    [createLessonId, fetchLessonList],
+  );
 
   const handleCreated = useCallback(
-    (id: number) => {
+    async (id?: number) => {
       setEditorOpen(false);
       setChosenTemplate(null);
       setChosenExToEdit(null);
       setLessonIdOverride(null);
-      onCreated(id, createLessonId);
+
+      const lessonId = Number(createLessonId || 0);
+      let exId = Number(id) || 0;
+
+      // Most constructor editors call onSuccess() with no args. Recover the
+      // freshly created exercise id from the lesson list instead of silently
+      // skipping place-on-board.
+      if (!exId && lessonId > 0) {
+        try {
+          const list = await fetchLessonList(lessonId);
+          if (Array.isArray(list) && list.length) {
+            const before = idsBeforeCreateRef.current;
+            const created = list
+              .filter((ex) => {
+                const nextId = Number(ex.id) || 0;
+                return nextId > 0 && !before.has(nextId);
+              })
+              .sort((a, b) => Number(b.id) - Number(a.id))[0];
+            exId = Number(created?.id) || 0;
+            if (!exId) {
+              exId = Math.max(...list.map((ex) => Number(ex.id) || 0), 0);
+            }
+          }
+        } catch (error) {
+          console.error(error);
+        }
+      }
+
+      if (!exId || !lessonId) {
+        toast(
+          "Задание сохранено в урок, но не удалось поставить на доску. Выберите его во вкладке урока.",
+          { type: "warning" },
+        );
+        onClose();
+        return;
+      }
+
+      onCreated(exId, lessonId);
       onClose();
     },
-    [createLessonId, onClose, onCreated, setLessonIdOverride],
+    [
+      createLessonId,
+      fetchLessonList,
+      onClose,
+      onCreated,
+      setLessonIdOverride,
+    ],
   );
 
   const lastSortIndex = useMemo(() => {
@@ -274,10 +344,11 @@ export const BoardExercisePicker: FC<TProps> = ({
                     type="button"
                     className={styles.lessonCard}
                     onClick={() => {
-                      setSelectedLessonId(Number(lesson.id));
+                      const lessonId = Number(lesson.id);
+                      setSelectedLessonId(lessonId);
                       setQuery("");
                       if (mode === "pick-for-create") {
-                        startCreate();
+                        startCreate(lessonId);
                       }
                     }}
                   >

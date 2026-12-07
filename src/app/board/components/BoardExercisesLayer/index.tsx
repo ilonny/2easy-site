@@ -253,7 +253,14 @@ export const BoardExercisesLayer: FC<TProps> = ({
 
   const armPlace = useCallback((ex: TBoardExItem, cursor?: { x: number; y: number }) => {
     const lessonId = Number(ex.lesson_id || boardLessonId || 0);
-    if (!ex.id || !lessonId) return;
+    const exId = Number(ex.id) || 0;
+    if (!exId || !lessonId) {
+      toast(
+        "Не удалось подготовить задание для постановки на доску",
+        { type: "error" },
+      );
+      return;
+    }
     // Drop focus so rich-text toolbars / inputs don't steal the place click.
     if (typeof document !== "undefined") {
       (document.activeElement as HTMLElement | null)?.blur?.();
@@ -270,7 +277,7 @@ export const BoardExercisesLayer: FC<TProps> = ({
         }
       : undefined;
     setPending({
-      exId: Number(ex.id),
+      exId,
       lessonId,
       title,
       exType: ex.type,
@@ -427,22 +434,42 @@ export const BoardExercisesLayer: FC<TProps> = ({
 
   const handleCreated = useCallback(
     async (exId: number, lessonId: number) => {
-      let found: TBoardExItem | undefined = byId[exId];
+      const targetLessonId = Number(lessonId || boardLessonId || 0);
+      let resolvedId = Number(exId) || 0;
+      let found: TBoardExItem | undefined = resolvedId
+        ? byId[resolvedId]
+        : undefined;
       try {
-        await refreshLesson(lessonId);
-        const freshList = await fetchLessonList(lessonId);
-        if (Array.isArray(freshList)) {
-          found =
-            freshList.find((ex) => Number(ex.id) === Number(exId)) || found;
+        if (targetLessonId) {
+          await refreshLesson(targetLessonId);
+          const freshList = await fetchLessonList(targetLessonId);
+          if (Array.isArray(freshList)) {
+            if (resolvedId) {
+              found =
+                freshList.find((ex) => Number(ex.id) === resolvedId) || found;
+            } else if (freshList.length) {
+              found = [...freshList].sort(
+                (a, b) => Number(b.id) - Number(a.id),
+              )[0];
+              resolvedId = Number(found?.id) || 0;
+            }
+          }
         }
       } catch (error) {
         console.error(error);
       }
+      if (!resolvedId) {
+        toast(
+          "Задание создано, но не удалось поставить на доску. Выберите его из списка урока.",
+          { type: "warning" },
+        );
+        return;
+      }
       // Always arm place even if catalog refresh fails — we already have exId.
       armPlace({
-        id: exId,
+        id: resolvedId,
         type: found?.type || "free-input-form",
-        lesson_id: lessonId || boardLessonId,
+        lesson_id: targetLessonId || found?.lesson_id,
         data: found?.data || {},
         title:
           found?.title ||

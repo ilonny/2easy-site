@@ -29,7 +29,7 @@ const defaultValuesStub: TFreeInputFormData = {
 };
 
 type TProps = {
-  onSuccess: () => void;
+  onSuccess: (id?: number) => void;
   defaultValues?: any;
   lastSortIndex: number;
   currentSortIndexToShift?: number;
@@ -41,10 +41,8 @@ export const FreeInputFormEx: FC<TProps> = ({
   lastSortIndex,
   currentSortIndexToShift,
 }) => {
-  const { isLoading, saveFreeInputFormEx, success } = useUploadFreeInputFormEx(
-    lastSortIndex,
-    currentSortIndexToShift
-  );
+  const { isLoading, saveFreeInputFormEx, success, createdId } =
+    useUploadFreeInputFormEx(lastSortIndex, currentSortIndexToShift);
   const { data, changeData, resetData } = useExData<TFreeInputFormData>(
     defaultValues || defaultValuesStub
   );
@@ -75,10 +73,10 @@ export const FreeInputFormEx: FC<TProps> = ({
 
   useEffect(() => {
     if (success) {
-      onSuccess?.();
+      onSuccess?.(createdId || undefined);
       resetData(defaultValuesStub);
     }
-  }, [onSuccess, success, resetData]);
+  }, [createdId, onSuccess, success, resetData]);
 
   const onDeleteQuestion = useCallback(
     (qIndex: number) => {

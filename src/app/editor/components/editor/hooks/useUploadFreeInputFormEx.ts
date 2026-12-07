@@ -14,10 +14,12 @@ export const useUploadFreeInputFormEx = (
   const lessonId = useEditorLessonId();
   const [isLoading, setIsLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [createdId, setCreatedId] = useState(0);
   const { uploadImages } = useUploadImage();
   const saveFreeInputFormEx = useCallback(
     async (data: any) => {
       setIsLoading(true);
+      setCreatedId(0);
       const imagesToUpload =
         (data?.images || []).filter(filterImagesToUpload) || [];
       const savedAttachments = imagesToUpload.length
@@ -50,6 +52,9 @@ export const useUploadFreeInputFormEx = (
         });
         const createdEx = await createdExRes.json();
         if (createdEx?.success) {
+          setCreatedId(
+            Number(createdEx.id || createdEx.data?.id || data.id || 0) || 0,
+          );
           setSuccess(true);
         }
         checkResponse(createdEx);
@@ -61,5 +66,5 @@ export const useUploadFreeInputFormEx = (
     [currentSortIndexToShift, lastSortIndex, lessonId, uploadImages],
   );
 
-  return { isLoading, saveFreeInputFormEx, success };
+  return { isLoading, saveFreeInputFormEx, success, createdId };
 };

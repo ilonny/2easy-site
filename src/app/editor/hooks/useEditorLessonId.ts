@@ -1,7 +1,7 @@
 "use client";
 
 import { EditorContext } from "@/app/editor/context";
-import { useParams } from "next/navigation";
+import { useParams, usePathname } from "next/navigation";
 import {
   createElement,
   FC,
@@ -13,8 +13,16 @@ import {
 /** lesson_id for answers/uploads: context override (board widget / AI) or route param */
 export const useEditorLessonId = () => {
   const params = useParams();
+  const pathname = usePathname();
   const { lessonIdOverride } = useContext(EditorContext);
-  return lessonIdOverride ?? params?.id;
+  if (lessonIdOverride != null && lessonIdOverride !== "") {
+    return lessonIdOverride;
+  }
+  // /board/:id — route param is the board id, not a lesson id.
+  if (pathname?.startsWith("/board/") || pathname?.startsWith("/boards/")) {
+    return undefined;
+  }
+  return params?.id;
 };
 
 /**
