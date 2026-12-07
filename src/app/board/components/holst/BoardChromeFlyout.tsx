@@ -98,7 +98,8 @@ export const BoardChromeFlyout: FC<TProps> = ({
         top: pos.top,
         bottom: pos.bottom,
         maxHeight: pos.maxHeight,
-        zIndex: 80,
+        // Above Excalidraw UI / place-ghost so search inputs stay clickable.
+        zIndex: 320,
       }}
     >
       {children}

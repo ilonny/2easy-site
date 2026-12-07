@@ -110,12 +110,29 @@ const setTool = (
   api.setActiveTool({ type });
 };
 
-const isChromeTarget = (target: Element) =>
-  Boolean(
-    target.closest?.("[data-board-flyout-portal]") ||
-      target.closest?.("[class*='topBar']") ||
-      target.closest?.("[class*='topIsland']"),
+const isChromeEvent = (event: Event) => {
+  const path = typeof event.composedPath === "function" ? event.composedPath() : [];
+  for (const node of path) {
+    if (!(node instanceof Element)) continue;
+    if (
+      node.matches?.(
+        "[data-board-flyout-portal], [data-board-place-banner], [class*='topBar'], [class*='topIsland'], [class*='leftRail']",
+      ) ||
+      node.closest?.(
+        "[data-board-flyout-portal], [data-board-place-banner], [class*='topBar'], [class*='topIsland'], [class*='leftRail']",
+      )
+    ) {
+      return true;
+    }
+  }
+  const target = event.target;
+  if (!(target instanceof Element)) return false;
+  return Boolean(
+    target.closest?.(
+      "[data-board-flyout-portal], [data-board-place-banner], [class*='topBar'], [class*='topIsland'], [class*='leftRail']",
+    ),
   );
+};
 
 export const BoardLeftToolbar: FC<TProps> = ({
   api,
@@ -176,9 +193,7 @@ export const BoardLeftToolbar: FC<TProps> = ({
       if (railRef.current?.contains(target)) {
         return;
       }
-      if (
-        (target as Element).closest?.("[data-board-flyout-portal]")
-      ) {
+      if (isChromeEvent(event)) {
         return;
       }
       setFlyout(null);
@@ -221,7 +236,8 @@ export const BoardLeftToolbar: FC<TProps> = ({
       if (railRef.current?.contains(target)) {
         return;
       }
-      if (isChromeTarget(target)) {
+      // Never steal clicks from the sticker search field / flyouts.
+      if (isChromeEvent(event)) {
         return;
       }
       event.preventDefault();
@@ -785,10 +801,8 @@ export const BoardLeftToolbar: FC<TProps> = ({
           aria-pressed={placingStamp}
           disabled={disabled}
           onClick={() => {
-            if (placingStamp) {
-              clearPlace();
-              return;
-            }
+            // Drop any armed sticker/GIF so the search field stays clickable.
+            clearPlace();
             setFlyout((value) => (value === "stamp" ? null : "stamp"));
           }}
         >

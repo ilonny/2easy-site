@@ -254,17 +254,36 @@ export const BoardStickersGifsPanel: FC<TStickersGifsProps> = ({
         </div>
       ) : (
         <>
-          <form className={styles.mediaSearch} onSubmit={onSearch}>
+          <form
+            className={styles.mediaSearch}
+            onSubmit={onSearch}
+            onPointerDown={(event) => event.stopPropagation()}
+            onMouseDown={(event) => event.stopPropagation()}
+          >
             <input
               className={styles.mediaSearchInput}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
+              onPointerDown={(event) => {
+                event.stopPropagation();
+                event.currentTarget.focus();
+              }}
+              onMouseDown={(event) => {
+                event.stopPropagation();
+                event.currentTarget.focus();
+              }}
               placeholder={
                 tab === "stickers" ? "Поиск стикеров…" : "Поиск GIF…"
               }
               aria-label={tab === "stickers" ? "Поиск стикеров" : "Поиск GIF"}
+              autoComplete="off"
+              enterKeyHint="search"
             />
-            <button type="submit" className={styles.mediaSearchBtn}>
+            <button
+              type="submit"
+              className={styles.mediaSearchBtn}
+              onPointerDown={(event) => event.stopPropagation()}
+            >
               Найти
             </button>
           </form>

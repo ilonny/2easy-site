@@ -620,6 +620,8 @@
 }
 
 .mediaSearchInput {
+  position: relative;
+  z-index: 2;
   flex: 1;
   min-width: 0;
   height: 32px;
@@ -630,6 +632,9 @@
   color: #2f2f3a;
   font-size: 13px;
   outline: none;
+  pointer-events: auto;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .mediaSearchInput:focus {
