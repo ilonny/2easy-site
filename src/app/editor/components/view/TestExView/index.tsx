@@ -128,22 +128,12 @@ export const TestStep = (props: TTestStepProps) => {
     onAnswerSubmitted?.(question?.id, wasCorrect);
   }, [question?.id, question?.options, setScore, writeAnswer, onAnswerSubmitted]);
 
-  useEffect(() => {
-    Array.from(
-      document.getElementsByClassName("checkbox-test-option-success")
-    ).forEach((el) => {
-      if (el instanceof HTMLElement && !el.dataset.selected) {
-        el.click();
-      }
-    });
-  }, [rerender]);
-
   if (!question) {
     return <></>;
   }
-  const defaultValue = !Object.keys(errorMap).length
-    ? undefined
-    : Object.keys(errorMap.current)[0];
+  const defaultValue = Object.keys(errorMap.current).length
+    ? Object.keys(errorMap.current)[0]
+    : Object.keys(selectedMap.current)[0];
 
   return (
     <div
@@ -316,13 +306,14 @@ export const TestStep = (props: TTestStepProps) => {
                         ? color
                         : "default"
                     }
-                    isSelected={isMissed ? isMissed : undefined}
-                    isDisabled={isSubmitted && !isCorrect}
+                    isSelected={!!isSelected || isMissed}
+                    isDisabled={isSubmitted}
                     size="sm"
                     className={`py-0 ${
                       isCorrect && "checkbox-test-option-success"
                     } ${isIncorrect && "checkbox-test-option-danger"}`}
                     onValueChange={(val) => {
+                      if (isSubmitted) return;
                       selectedMap.current[option.id] = val;
                       setRerender((r) => r + 1);
                     }}
@@ -427,31 +418,54 @@ export const TestExView: FC<TProps> = ({
   //   }
   // }, [student_id]);
 
+  const canPersistStep =
+    !!student_id ||
+    (!!isTeacher && !!activeStudentId && !isPresentationMode);
+
+  // Persist only from user actions — never from a reactive effect on
+  // activeIndex/score. Switching students briefly clears answers and used to
+  // write step/score=0 before hydrate, which made the test flicker and wiped progress.
+  const persistStepScore = useCallback(
+    (nextIndex: number, nextScore: number) => {
+      if (!canPersistStep) return;
+      writeAnswer("step", nextIndex.toString());
+      writeAnswer("score", nextScore.toString());
+    },
+    [canPersistStep, writeAnswer]
+  );
+
   const onPressNext = useCallback(() => {
-    setActiveIndex((i) => {
-      const next = i + 1;
-      const total = data?.questions?.length || 0;
-      setIsFinished(next >= total);
-      return next;
-    });
-  }, [data?.questions?.length]);
+    const next = activeIndex + 1;
+    const total = data?.questions?.length || 0;
+    setIsFinished(next >= total);
+    setActiveIndex(next);
+    persistStepScore(next, score);
+  }, [activeIndex, data?.questions?.length, persistStepScore, score]);
 
   const onPressRestart = useCallback(() => {
     setScore(0);
     setActiveIndex(0);
     setIsFinished(false);
     sessionAnswersRef.current = {};
-  }, []);
+    persistStepScore(0, 0);
+  }, [persistStepScore]);
 
   const onAnswerSubmitted = useCallback(
     (questionId: string, wasCorrect: boolean) => {
       sessionAnswersRef.current[questionId] = wasCorrect;
+      const nextScore = wasCorrect ? score + 1 : score;
+      // Score is updated in TestStep via setScore; persist the value after submit
+      // so a refresh mid-question keeps the running total without advancing step.
+      if (canPersistStep) {
+        writeAnswer("score", nextScore.toString());
+      }
     },
-    []
+    [canPersistStep, score, writeAnswer]
   );
 
   const onGoBack = useCallback(() => {
     const prevIndex = activeIndex - 1;
+    let nextScore = score;
     if (prevIndex >= 0) {
       const prevQuestion = data.questions?.[prevIndex];
       // Only undo an answer submitted in this sitting. Saved student answers
@@ -465,7 +479,8 @@ export const TestExView: FC<TProps> = ({
       ) {
         const wasCorrect = sessionAnswersRef.current[prevQuestion.id];
         if (wasCorrect === true) {
-          setScore((s) => Math.max(0, s - 1));
+          nextScore = Math.max(0, score - 1);
+          setScore(nextScore);
         }
         delete sessionAnswersRef.current[prevQuestion.id];
         writeAnswer(prevQuestion.id, "");
@@ -476,39 +491,30 @@ export const TestExView: FC<TProps> = ({
         });
       }
     }
+    const nextIndex = prevIndex < 0 ? 0 : prevIndex;
     setIsFinished(false);
-    setActiveIndex((i) => (i - 1 < 0 ? 0 : i - 1));
-  }, [activeIndex, data.questions, writeAnswer, setAnswers]);
-
-  const skipInitialStepWrite = useRef(true);
-  // Switching student briefly clears answers (index/score → 0); skip that write.
-  useEffect(() => {
-    skipInitialStepWrite.current = true;
-  }, [activeStudentId]);
-
-  useEffect(() => {
-    // Persist step/score for the student, or for the teacher acting as that student.
-    const canPersistStep =
-      !!student_id ||
-      (!!isTeacher && !!activeStudentId && !isPresentationMode);
-    if (!canPersistStep) return;
-    // Skip the first run so opening the lesson / switching student does not
-    // overwrite saved step/score with 0 before hydrate finishes.
-    if (skipInitialStepWrite.current) {
-      skipInitialStepWrite.current = false;
-      return;
-    }
-    writeAnswer("step", activeIndex.toString());
-    writeAnswer("score", score.toString());
+    setActiveIndex(nextIndex);
+    persistStepScore(nextIndex, nextScore);
   }, [
     activeIndex,
+    data.questions,
     writeAnswer,
+    setAnswers,
     score,
-    student_id,
-    isTeacher,
-    activeStudentId,
-    isPresentationMode,
+    persistStepScore,
   ]);
+
+  // After a student switch, ignore answers until the hook clears the previous
+  // student's map — otherwise we'd briefly re-apply the old step and flicker.
+  const awaitingAnswersClearRef = useRef(false);
+
+  useEffect(() => {
+    awaitingAnswersClearRef.current = true;
+    setActiveIndex(0);
+    setScore(0);
+    setIsFinished(false);
+    sessionAnswersRef.current = {};
+  }, [activeStudentId]);
 
   useEffect(() => {
     if (!isTeacher) {
@@ -520,10 +526,13 @@ export const TestExView: FC<TProps> = ({
     if (!hasStudentTarget || isPreview) {
       return;
     }
+    // Empty answers while switching/loading: keep the reset from activeStudentId
+    // above. Do not write — persistence is user-action only.
     if (!answers || !Object.keys(answers).length) {
-      setActiveIndex(0);
-      setScore(0);
-      setIsFinished(false);
+      awaitingAnswersClearRef.current = false;
+      return;
+    }
+    if (awaitingAnswersClearRef.current) {
       return;
     }
     const newActiveIndex = Number(answers["step"]?.answer);
@@ -697,7 +706,7 @@ export const TestExView: FC<TProps> = ({
             </>
           ) : (
             <TestStep
-              key={activeIndex}
+              key={`${activeStudentId || student_id || 0}-${activeIndex}`}
               question={activeQuestion}
               onPressNext={onPressNext}
               setScore={setScore}
