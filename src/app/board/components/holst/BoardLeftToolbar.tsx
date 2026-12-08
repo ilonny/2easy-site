@@ -12,7 +12,7 @@ import {
   STICKY_NOTE_COLORS,
   type TStickyNoteColor,
 } from "@/app/board/utils/boardStickyNote";
-import { CaptureUpdateAction } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, mutateElement } from "@excalidraw/excalidraw";
 import type {
   ExcalidrawImperativeAPI,
   ToolType,
@@ -23,6 +23,8 @@ import {
 } from "@/app/board/utils/boardEditorDefaults";
 import { FC, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
+
+type TFillStyle = "hachure" | "cross-hatch" | "solid" | "zigzag";
 import { BoardExerciseIntroTip } from "./BoardExerciseIntroTip";
 import { BoardChromeFlyout } from "./BoardChromeFlyout";
 import {
@@ -95,6 +97,36 @@ const PEN_COLORS = [
   "#ffffff",
 ] as const;
 
+/** Stroke colors for shapes (same palette as pen). */
+const SHAPE_STROKE_COLORS = PEN_COLORS;
+
+/** Soft fills + transparent — Excalidraw-style background picks. */
+const SHAPE_FILL_COLORS = [
+  "transparent",
+  "#ffc9c9",
+  "#b2f2bb",
+  "#a5d8ff",
+  "#ffec99",
+  "#d0bfff",
+  "#ffd8a8",
+  "#ffffff",
+] as const;
+
+const SHAPE_FILL_STYLES: Array<{ value: TFillStyle; label: string }> = [
+  { value: "solid", label: "Сплошная" },
+  { value: "hachure", label: "Штриховка" },
+  { value: "cross-hatch", label: "Сетка" },
+];
+
+const SHAPE_STYLE_TYPES = new Set([
+  "rectangle",
+  "ellipse",
+  "diamond",
+  "arrow",
+  "line",
+  "freedraw",
+]);
+
 const setTool = (
   api: ExcalidrawImperativeAPI,
   type: ToolType,
@@ -144,6 +176,8 @@ export const BoardLeftToolbar: FC<TProps> = ({
   const [flyout, setFlyout] = useState<TFlyout>(null);
   const [strokeWidth, setStrokeWidth] = useState(BOARD_DEFAULT_STROKE_WIDTH);
   const [strokeColor, setStrokeColor] = useState(BOARD_DEFAULT_STROKE_COLOR);
+  const [fillColor, setFillColor] = useState("transparent");
+  const [fillStyle, setFillStyle] = useState<TFillStyle>("solid");
   const [placePayload, setPlacePayload] = useState<TPlacePayload | null>(null);
   const [placeCursor, setPlaceCursor] = useState<{ x: number; y: number } | null>(
     null,
@@ -170,6 +204,8 @@ export const BoardLeftToolbar: FC<TProps> = ({
     setStrokeColor(
       String(appState.currentItemStrokeColor || BOARD_DEFAULT_STROKE_COLOR),
     );
+    setFillColor(String(appState.currentItemBackgroundColor || "transparent"));
+    setFillStyle((appState.currentItemFillStyle as TFillStyle) || "solid");
     return api.onChange((_elements, next) => {
       setActiveTool(next.activeTool.type);
       setStrokeWidth(
@@ -178,6 +214,8 @@ export const BoardLeftToolbar: FC<TProps> = ({
       setStrokeColor(
         String(next.currentItemStrokeColor || BOARD_DEFAULT_STROKE_COLOR),
       );
+      setFillColor(String(next.currentItemBackgroundColor || "transparent"));
+      setFillStyle((next.currentItemFillStyle as TFillStyle) || "solid");
     });
   }, [api]);
 
@@ -292,6 +330,65 @@ export const BoardLeftToolbar: FC<TProps> = ({
       setActiveTool(type);
     },
     [api, clearPlace],
+  );
+
+  /** Keep shapes flyout open so fill/stroke can be set before drawing. */
+  const pickShapeTool = useCallback(
+    (type: ToolType, extras?: { roundness?: "round" | "sharp" }) => {
+      if (!api) {
+        return;
+      }
+      clearPlace();
+      setTool(api, type, extras);
+      setActiveTool(type);
+      setFlyout("shapes");
+    },
+    [api, clearPlace],
+  );
+
+  const applyShapeStyle = useCallback(
+    (patch: {
+      strokeColor?: string;
+      backgroundColor?: string;
+      fillStyle?: TFillStyle;
+    }) => {
+      if (!api) return;
+      const selected = api.getAppState().selectedElementIds || {};
+      const ids = new Set(
+        Object.keys(selected).filter((id) => Boolean(selected[id])),
+      );
+      if (ids.size > 0) {
+        for (const element of api.getSceneElements()) {
+          if (!ids.has(element.id) || element.isDeleted) continue;
+          if (!SHAPE_STYLE_TYPES.has(element.type)) continue;
+          mutateElement(element, patch);
+        }
+      }
+      api.updateScene({
+        elements: api.getSceneElementsIncludingDeleted(),
+        appState: {
+          ...(patch.strokeColor
+            ? { currentItemStrokeColor: patch.strokeColor }
+            : {}),
+          ...(patch.backgroundColor !== undefined
+            ? { currentItemBackgroundColor: patch.backgroundColor }
+            : {}),
+          ...(patch.fillStyle
+            ? { currentItemFillStyle: patch.fillStyle }
+            : {}),
+        },
+        captureUpdate:
+          ids.size > 0
+            ? CaptureUpdateAction.IMMEDIATELY
+            : CaptureUpdateAction.NEVER,
+      });
+      if (patch.strokeColor) setStrokeColor(patch.strokeColor);
+      if (patch.backgroundColor !== undefined) {
+        setFillColor(patch.backgroundColor);
+      }
+      if (patch.fillStyle) setFillStyle(patch.fillStyle);
+    },
+    [api],
   );
 
   const pickPen = useCallback(() => {
@@ -585,7 +682,9 @@ export const BoardLeftToolbar: FC<TProps> = ({
                   type="button"
                   className={`${styles.shapesCell} ${activeTool === "rectangle" ? styles.shapesCellActive : ""}`}
                   aria-label="Прямоугольник"
-                  onClick={() => pickTool("rectangle", { roundness: "sharp" })}
+                  onClick={() =>
+                    pickShapeTool("rectangle", { roundness: "sharp" })
+                  }
                 >
                   <IconShape />
                 </button>
@@ -595,7 +694,9 @@ export const BoardLeftToolbar: FC<TProps> = ({
                   type="button"
                   className={styles.shapesCell}
                   aria-label="Скруглённый прямоугольник"
-                  onClick={() => pickTool("rectangle", { roundness: "round" })}
+                  onClick={() =>
+                    pickShapeTool("rectangle", { roundness: "round" })
+                  }
                 >
                   <IconRoundedRect />
                 </button>
@@ -605,7 +706,7 @@ export const BoardLeftToolbar: FC<TProps> = ({
                   type="button"
                   className={`${styles.shapesCell} ${activeTool === "ellipse" ? styles.shapesCellActive : ""}`}
                   aria-label="Эллипс"
-                  onClick={() => pickTool("ellipse")}
+                  onClick={() => pickShapeTool("ellipse")}
                 >
                   <IconEllipse />
                 </button>
@@ -615,7 +716,7 @@ export const BoardLeftToolbar: FC<TProps> = ({
                   type="button"
                   className={`${styles.shapesCell} ${activeTool === "diamond" ? styles.shapesCellActive : ""}`}
                   aria-label="Ромб"
-                  onClick={() => pickTool("diamond")}
+                  onClick={() => pickShapeTool("diamond")}
                 >
                   <IconDiamond />
                 </button>
@@ -625,7 +726,7 @@ export const BoardLeftToolbar: FC<TProps> = ({
                   type="button"
                   className={`${styles.shapesCell} ${activeTool === "arrow" ? styles.shapesCellActive : ""}`}
                   aria-label="Стрелка"
-                  onClick={() => pickTool("arrow")}
+                  onClick={() => pickShapeTool("arrow")}
                 >
                   <IconConnector />
                 </button>
@@ -635,11 +736,94 @@ export const BoardLeftToolbar: FC<TProps> = ({
                   type="button"
                   className={`${styles.shapesCell} ${activeTool === "line" ? styles.shapesCellActive : ""}`}
                   aria-label="Линия"
-                  onClick={() => pickTool("line")}
+                  onClick={() => pickShapeTool("line")}
                 >
                   <IconLine />
                 </button>
               </BoardToolTip>
+            </div>
+
+            <div className={styles.flyoutLabel}>Контур</div>
+            <div className={styles.colorGrid}>
+              {SHAPE_STROKE_COLORS.map((color) => (
+                <button
+                  key={`stroke-${color}`}
+                  type="button"
+                  className={styles.colorSwatch}
+                  style={{
+                    backgroundColor: color,
+                    outline:
+                      strokeColor.toLowerCase() === color
+                        ? "2px solid #3f28c6"
+                        : undefined,
+                    outlineOffset: 1,
+                    borderColor:
+                      color === "#ffffff" || color === "#1e1e1e"
+                        ? "#d0d0d8"
+                        : color,
+                  }}
+                  aria-label={`Контур ${color}`}
+                  aria-pressed={strokeColor.toLowerCase() === color}
+                  onClick={() => applyShapeStyle({ strokeColor: color })}
+                />
+              ))}
+            </div>
+
+            <div className={styles.flyoutLabel}>Заливка</div>
+            <div className={styles.colorGrid}>
+              {SHAPE_FILL_COLORS.map((color) => {
+                const selected =
+                  fillColor.toLowerCase() === color.toLowerCase();
+                const isTransparent = color === "transparent";
+                return (
+                  <button
+                    key={`fill-${color}`}
+                    type="button"
+                    className={`${styles.colorSwatch} ${isTransparent ? styles.colorSwatchTransparent : ""}`}
+                    style={{
+                      backgroundColor: isTransparent ? undefined : color,
+                      outline: selected ? "2px solid #3f28c6" : undefined,
+                      outlineOffset: 1,
+                      borderColor:
+                        isTransparent || color === "#ffffff"
+                          ? "#d0d0d8"
+                          : color,
+                    }}
+                    aria-label={
+                      isTransparent ? "Без заливки" : `Заливка ${color}`
+                    }
+                    aria-pressed={selected}
+                    onClick={() =>
+                      applyShapeStyle({ backgroundColor: color })
+                    }
+                  />
+                );
+              })}
+            </div>
+
+            <div className={styles.flyoutLabel}>Тип фона</div>
+            <div className={styles.fillStyleRow}>
+              {SHAPE_FILL_STYLES.map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  className={`${styles.fillStyleBtn} ${fillStyle === item.value ? styles.fillStyleBtnActive : ""}`}
+                  aria-label={item.label}
+                  aria-pressed={fillStyle === item.value}
+                  title={item.label}
+                  onClick={() => applyShapeStyle({ fillStyle: item.value })}
+                >
+                  <span
+                    className={`${styles.fillStylePreview} ${
+                      item.value === "solid"
+                        ? styles.fillStyleSolid
+                        : item.value === "hachure"
+                          ? styles.fillStyleHachure
+                          : styles.fillStyleCrossHatch
+                    }`}
+                  />
+                </button>
+              ))}
             </div>
           </div>
         </BoardChromeFlyout>

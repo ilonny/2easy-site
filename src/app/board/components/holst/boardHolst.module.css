@@ -540,6 +540,10 @@
   top: 0;
   left: calc(100% + 10px);
   z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 168px;
   padding: 8px;
   border-radius: 12px;
   background: #fff;
@@ -719,6 +723,92 @@
 
 .colorSwatch:hover {
   transform: scale(1.06);
+}
+
+.colorSwatchTransparent {
+  background-color: #fff;
+  background-image:
+    linear-gradient(45deg, #d8d8e0 25%, transparent 25%),
+    linear-gradient(-45deg, #d8d8e0 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #d8d8e0 75%),
+    linear-gradient(-45deg, transparent 75%, #d8d8e0 75%);
+  background-size: 10px 10px;
+  background-position:
+    0 0,
+    0 5px,
+    5px -5px,
+    -5px 0;
+}
+
+.fillStyleRow {
+  display: flex;
+  gap: 6px;
+  padding: 2px 0 4px;
+}
+
+.fillStyleBtn {
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 6px;
+  border: 1px solid #e8e8ef;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.fillStyleBtn:hover {
+  background: #f6f6f9;
+}
+
+.fillStyleBtnActive {
+  border-color: #b7aef0;
+  background: #ece9ff;
+}
+
+.fillStylePreview {
+  display: block;
+  width: 22px;
+  height: 16px;
+  border: 1.5px solid #3a3a48;
+  border-radius: 3px;
+  background-color: #c5bfff;
+}
+
+.fillStyleSolid {
+  background-color: #c5bfff;
+}
+
+.fillStyleHachure {
+  background-color: #fff;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #7c6cf0,
+    #7c6cf0 1.5px,
+    transparent 1.5px,
+    transparent 5px
+  );
+}
+
+.fillStyleCrossHatch {
+  background-color: #fff;
+  background-image:
+    repeating-linear-gradient(
+      -45deg,
+      #7c6cf0,
+      #7c6cf0 1.5px,
+      transparent 1.5px,
+      transparent 5px
+    ),
+    repeating-linear-gradient(
+      45deg,
+      #7c6cf0,
+      #7c6cf0 1.5px,
+      transparent 1.5px,
+      transparent 5px
+    );
 }
 
 .sharePanel {

@@ -24,6 +24,8 @@ export const BOARD_GRID_APP_STATE: Record<string, unknown> = {
   gridStep: BOARD_DEFAULT_GRID_STEP,
   currentItemStrokeWidth: BOARD_DEFAULT_STROKE_WIDTH,
   currentItemStrokeColor: BOARD_DEFAULT_STROKE_COLOR,
+  currentItemBackgroundColor: "transparent",
+  currentItemFillStyle: "solid",
 };
 
 export const mergeBoardEditorAppState = (
