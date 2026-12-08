@@ -13,17 +13,22 @@ import {
 import type { TBoard, TBoardParticipant } from "@/app/board/types";
 import { clientToSceneCoords } from "@/app/board/utils/boardExcalidrawCoords";
 import {
+  flattenBoardExForEditor,
   insertBoardExerciseAnchor,
   isBoardExerciseElement,
   readBoardExerciseData,
   retargetBoardExerciseAnchor,
   stampBoardExerciseSnapshot,
+  writeBoardExerciseSnapshot,
   type TBoardExSnapshot,
 } from "@/app/board/utils/boardExercise";
-import { EditorContextProvider } from "@/app/editor/context";
+import {
+  EditorContext,
+  EditorContextProvider,
+  type TBoardLocalExerciseSave,
+} from "@/app/editor/context";
 import { EditorRootModal } from "@/app/editor/components/editor/EditorRootModal";
 import type { TTemplate } from "@/app/editor/components/create/ChooseTemplateModal/templates";
-import { EditorContext } from "@/app/editor/context";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import {
   FC,
@@ -33,6 +38,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
 } from "react";
 import { toast } from "react-toastify";
 
@@ -62,16 +68,32 @@ type TProps = {
   onPlaceActiveChange?: (active: boolean) => void;
 };
 
+type TEditTarget = {
+  elementId: string;
+  mode: "lesson" | "boardLocal";
+  type: string;
+  lessonId: number;
+  chosen: Record<string, unknown>;
+  sortIndex: number;
+};
+
 const EditorLessonBridge: FC<{
   lessonId: number;
-  children: React.ReactNode;
-}> = ({ lessonId, children }) => {
-  const { setLessonIdOverride } = useContext(EditorContext);
-  useEffect(() => {
-    setLessonIdOverride(lessonId || null);
-    return () => setLessonIdOverride(null);
-  }, [lessonId, setLessonIdOverride]);
-  return <>{children}</>;
+  boardLocalSave?: TBoardLocalExerciseSave | null;
+  children: ReactNode;
+}> = ({ lessonId, boardLocalSave = null, children }) => {
+  const parent = useContext(EditorContext);
+  const value = useMemo(
+    () => ({
+      ...parent,
+      lessonIdOverride: lessonId || parent.lessonIdOverride || null,
+      boardLocalExerciseSave: boardLocalSave,
+    }),
+    [boardLocalSave, lessonId, parent],
+  );
+  return (
+    <EditorContext.Provider value={value}>{children}</EditorContext.Provider>
+  );
 };
 
 export const BoardExercisesLayer: FC<TProps> = ({
@@ -173,7 +195,8 @@ export const BoardExercisesLayer: FC<TProps> = ({
   const [ghostPos, setGhostPos] = useState<{ x: number; y: number } | null>(
     null,
   );
-  const [editEx, setEditEx] = useState<TBoardExItem | null>(null);
+  const [editTarget, setEditTarget] = useState<TEditTarget | null>(null);
+  const [editBusy, setEditBusy] = useState(false);
 
   useEffect(() => {
     onPlaceActiveChange?.(!!pending);
@@ -352,6 +375,140 @@ export const BoardExercisesLayer: FC<TProps> = ({
     [armPlace, ensureBoardLessonExercise, pickBusy],
   );
 
+  const handleEditExercise = useCallback(
+    async (args: { ex: TBoardExItem; elementId: string }) => {
+      if (!api || editBusy) return;
+      const element = api
+        .getSceneElements()
+        .find((el) => el.id === args.elementId && isBoardExerciseElement(el));
+      const anchor = element ? readBoardExerciseData(element) : null;
+      const widgetLessonId = Number(
+        args.ex.lesson_id || anchor?.lessonId || 0,
+      );
+      const catalogOrArg = byId[Number(args.ex.id)] || args.ex;
+      const dataFromSnap = anchor?.exSnapshot?.data;
+      const dataFromEx =
+        catalogOrArg.data &&
+        typeof catalogOrArg.data === "object" &&
+        Object.keys(catalogOrArg.data).length > 0
+          ? catalogOrArg.data
+          : null;
+      const merged: TBoardExItem = {
+        id: Number(catalogOrArg.id || args.ex.id || anchor?.exId || 0),
+        type: String(
+          catalogOrArg.type ||
+            args.ex.type ||
+            anchor?.exType ||
+            anchor?.exSnapshot?.type ||
+            "",
+        ),
+        lesson_id: widgetLessonId,
+        data: (dataFromEx || dataFromSnap || {}) as Record<string, unknown>,
+        title:
+          catalogOrArg.title ||
+          args.ex.title ||
+          anchor?.title ||
+          anchor?.exSnapshot?.title,
+        sortIndex: catalogOrArg.sortIndex,
+      };
+      if (!merged.type) {
+        toast("Не удалось загрузить данные задания", { type: "error" });
+        return;
+      }
+
+      const owns =
+        boardLessonId > 0 && widgetLessonId > 0 && widgetLessonId === boardLessonId;
+
+      // Own lesson exercise → edit via API (and refresh board snapshot after).
+      if (owns) {
+        setEditTarget({
+          elementId: args.elementId,
+          mode: "lesson",
+          type: merged.type,
+          lessonId: boardLessonId,
+          chosen: flattenBoardExForEditor(merged),
+          sortIndex: Number(merged.sortIndex || 0),
+        });
+        return;
+      }
+
+      // Foreign exercise on a lesson board → copy into board lesson first so
+      // the 2easy/source original stays untouched.
+      if (boardLessonId > 0) {
+        setEditBusy(true);
+        try {
+          const copied = await ensureBoardLessonExercise(merged);
+          if (!copied) return;
+          const snap: TBoardExSnapshot = {
+            type: String(copied.type || merged.type),
+            data: (copied.data && typeof copied.data === "object"
+              ? copied.data
+              : merged.data || {}) as Record<string, unknown>,
+            title: copied.title || merged.title,
+          };
+          retargetBoardExerciseAnchor(api, args.elementId, {
+            exId: copied.id,
+            lessonId: boardLessonId,
+            title: snap.title,
+            exType: copied.type || merged.type,
+            exSnapshot: snap,
+          });
+          setEditTarget({
+            elementId: args.elementId,
+            mode: "lesson",
+            type: String(copied.type || merged.type),
+            lessonId: boardLessonId,
+            chosen: flattenBoardExForEditor({ ...copied, data: snap.data }),
+            sortIndex: Number(copied.sortIndex || 0),
+          });
+        } catch (error) {
+          console.error(error);
+          toast("Не удалось подготовить копию задания для доски", {
+            type: "error",
+          });
+        } finally {
+          setEditBusy(false);
+        }
+        return;
+      }
+
+      // Standalone board (no lesson) → edit board-local snapshot only.
+      setEditTarget({
+        elementId: args.elementId,
+        mode: "boardLocal",
+        type: merged.type,
+        lessonId: widgetLessonId,
+        // Keep id so editor forms don't wipe defaults (!data?.id → stub).
+        chosen: flattenBoardExForEditor(merged),
+        sortIndex: 0,
+      });
+    },
+    [api, boardLessonId, byId, editBusy, ensureBoardLessonExercise],
+  );
+
+  const boardLocalSave = useCallback<TBoardLocalExerciseSave>(
+    async ({ type, data }) => {
+      if (!api || !editTarget || editTarget.mode !== "boardLocal") return;
+      const title =
+        typeof data.title === "string"
+          ? data.title
+          : typeof editTarget.chosen.title === "string"
+            ? editTarget.chosen.title
+            : undefined;
+      writeBoardExerciseSnapshot(api, editTarget.elementId, {
+        type: type || editTarget.type,
+        data,
+        title,
+      });
+      toast("Изменения сохранены", {
+        type: "success",
+        autoClose: 1800,
+      });
+      return { id: Number(editTarget.chosen.id || 0) || 0 };
+    },
+    [api, editTarget],
+  );
+
   const handleRepairForeign = useCallback(
     async (args: {
       elementId: string;
@@ -494,12 +651,14 @@ export const BoardExercisesLayer: FC<TProps> = ({
         canEditContent={canEditContent}
         students={studentOptions}
         onActiveStudentChange={setActiveStudentId}
-        onEditExercise={(ex) => setEditEx(ex)}
+        onEditExercise={(payload) => {
+          void handleEditExercise(payload);
+        }}
         onPinAnswer={undefined}
         onRepairForeign={
           isTeacher && canEditContent ? handleRepairForeign : undefined
         }
-        repairBusy={pickBusy}
+        repairBusy={pickBusy || editBusy}
         placeActive={!!pending}
         onLessonIdsChange={setSceneLessonIds}
       />
@@ -580,20 +739,44 @@ export const BoardExercisesLayer: FC<TProps> = ({
         onCreated={handleCreated}
       />
 
-      {editEx ? (
-        <EditorLessonBridge lessonId={Number(editEx.lesson_id || boardLessonId)}>
+      {editTarget ? (
+        <EditorLessonBridge
+          lessonId={Number(editTarget.lessonId || boardLessonId)}
+          boardLocalSave={
+            editTarget.mode === "boardLocal" ? boardLocalSave : null
+          }
+        >
           <EditorRootModal
-            isVisible={!!editEx}
+            isVisible={!!editTarget}
             setIsVisible={(visible) => {
-              if (!visible) setEditEx(null);
+              if (!visible) setEditTarget(null);
             }}
-            type={editEx.type as TTemplate["type"]}
-            chosenExToEdit={editEx}
-            lastSortIndex={Number(editEx.sortIndex || 0)}
+            type={editTarget.type as TTemplate["type"]}
+            chosenExToEdit={editTarget.chosen}
+            lastSortIndex={Number(editTarget.sortIndex || 0)}
             onSuccess={() => {
-              const lessonId = Number(editEx.lesson_id || boardLessonId);
-              void refreshLesson(lessonId);
-              setEditEx(null);
+              const target = editTarget;
+              setEditTarget(null);
+              if (!target || !api) return;
+              if (target.mode !== "lesson") return;
+              const exId = Number(target.chosen.id || 0);
+              const lessonId = Number(target.lessonId || boardLessonId);
+              void (async () => {
+                if (lessonId) await refreshLesson(lessonId);
+                const list = lessonId
+                  ? await fetchLessonList(lessonId)
+                  : null;
+                const live =
+                  (list || []).find((item) => Number(item.id) === exId) ||
+                  byId[exId];
+                if (live?.type) {
+                  writeBoardExerciseSnapshot(api, target.elementId, {
+                    type: String(live.type),
+                    data: (live.data || {}) as Record<string, unknown>,
+                    title: live.title || titleFromEx(live),
+                  });
+                }
+              })();
             }}
           />
         </EditorLessonBridge>

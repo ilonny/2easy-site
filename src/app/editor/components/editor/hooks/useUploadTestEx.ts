@@ -1,16 +1,19 @@
-import { checkResponse, fetchPostJson } from "@/api";
+import { checkResponse } from "@/api";
 import {
   filterImagesToUpload,
   persistExerciseAttachments,
 } from "@/app/editor/helpers";
 import { useUploadImage } from "@/hooks/useUploadImage";
 import { useEditorLessonId } from "@/app/editor/hooks/useEditorLessonId";
-import { useCallback, useState } from "react";
+import { EditorContext } from "@/app/editor/context";
+import { postExerciseCreate } from "@/app/editor/helpers/postExerciseCreate";
+import { useCallback, useContext, useState } from "react";
 
 export const useUploadTestEx = (
   lastSortIndex: number,
   currentSortIndexToShift?: number,
 ) => {
+  const { boardLocalExerciseSave } = useContext(EditorContext);
   const lessonId = useEditorLessonId();
   const [isLoading, setIsLoading] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -35,10 +38,8 @@ export const useUploadTestEx = (
 
       try {
         delete exData.images;
-        const createdExRes = await fetchPostJson({
-          path: "/ex/create",
-          isSecure: true,
-          data: {
+        const createdEx = await postExerciseCreate(
+          {
             lesson_id: lessonId,
             id: data.id,
             type: "test",
@@ -47,9 +48,9 @@ export const useUploadTestEx = (
               data.sortIndex === 0 ? 0 : data.sortIndex || lastSortIndex || 0,
             currentSortIndexToShift,
           },
-        });
-        const createdEx = await createdExRes.json();
-        if (createdEx?.success) {
+          boardLocalExerciseSave,
+        );
+if (createdEx?.success) {
           setSuccess(true);
         }
         checkResponse(createdEx);
@@ -58,7 +59,7 @@ export const useUploadTestEx = (
         setIsLoading(false);
       }
     },
-    [currentSortIndexToShift, lastSortIndex, lessonId, uploadImages],
+    [currentSortIndexToShift, lastSortIndex, lessonId, uploadImages, boardLocalExerciseSave],
   );
 
   return { isLoading, saveTestEx, success };

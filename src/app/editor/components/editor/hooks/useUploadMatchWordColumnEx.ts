@@ -1,7 +1,9 @@
-import { checkResponse, fetchPostJson } from "@/api";
+import { checkResponse } from "@/api";
 import { useUploadImage } from "@/hooks/useUploadImage";
 import { useEditorLessonId } from "@/app/editor/hooks/useEditorLessonId";
-import { useCallback, useState } from "react";
+import { EditorContext } from "@/app/editor/context";
+import { postExerciseCreate } from "@/app/editor/helpers/postExerciseCreate";
+import { useCallback, useContext, useState } from "react";
 import { TMatchWordColumnData } from "../MatchWordColumn/types";
 import {
   filterImagesToUpload,
@@ -12,6 +14,7 @@ export const useUploadMatchWordColumnEx = (
   lastSortIndex: number,
   currentSortIndexToShift?: number,
 ) => {
+  const { boardLocalExerciseSave } = useContext(EditorContext);
   const lessonId = useEditorLessonId();
   const [isLoading, setIsLoading] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -44,10 +47,8 @@ export const useUploadMatchWordColumnEx = (
       try {
         delete exData.images;
 
-        const createdExRes = await fetchPostJson({
-          path: "/ex/create",
-          isSecure: true,
-          data: {
+        const createdEx = await postExerciseCreate(
+          {
             lesson_id: lessonId,
             id: data.id,
             type: "match-word-column",
@@ -56,9 +57,9 @@ export const useUploadMatchWordColumnEx = (
               data.sortIndex === 0 ? 0 : data.sortIndex || lastSortIndex || 0,
             currentSortIndexToShift,
           },
-        });
-        const createdEx = await createdExRes.json();
-        if (createdEx?.success) {
+          boardLocalExerciseSave,
+        );
+if (createdEx?.success) {
           setSuccess(true);
         }
         checkResponse(createdEx);
@@ -67,7 +68,7 @@ export const useUploadMatchWordColumnEx = (
         setIsLoading(false);
       }
     },
-    [lastSortIndex, lessonId, uploadImages, currentSortIndexToShift],
+    [lastSortIndex, lessonId, uploadImages, currentSortIndexToShift, boardLocalExerciseSave],
   );
 
   return { isLoading, saveMathWordColumnEx, success };

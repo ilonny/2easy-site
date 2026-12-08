@@ -3,15 +3,18 @@ import {
   persistExerciseAttachments,
 } from "@/app/editor/helpers";
 import { TTextStickerData } from "./../TextSticker/types";
-import { checkResponse, fetchPostJson } from "@/api";
+import { checkResponse } from "@/api";
 import { useUploadImage } from "@/hooks/useUploadImage";
 import { useEditorLessonId } from "@/app/editor/hooks/useEditorLessonId";
-import { useCallback, useState } from "react";
+import { EditorContext } from "@/app/editor/context";
+import { postExerciseCreate } from "@/app/editor/helpers/postExerciseCreate";
+import { useCallback, useContext, useState } from "react";
 
 export const useUploadTextStickerEx = (
   lastSortIndex: number,
   currentSortIndexToShift?: number,
 ) => {
+  const { boardLocalExerciseSave } = useContext(EditorContext);
   const lessonId = useEditorLessonId();
   const [isLoading, setIsLoading] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -38,10 +41,8 @@ export const useUploadTextStickerEx = (
       try {
         delete exData.images;
 
-        const createdExRes = await fetchPostJson({
-          path: "/ex/create",
-          isSecure: true,
-          data: {
+        const createdEx = await postExerciseCreate(
+          {
             lesson_id: lessonId,
             id: data.id,
             type: "text-sticker",
@@ -50,9 +51,9 @@ export const useUploadTextStickerEx = (
               data.sortIndex === 0 ? 0 : data.sortIndex || lastSortIndex || 0,
             currentSortIndexToShift,
           },
-        });
-        const createdEx = await createdExRes.json();
-        if (createdEx?.success) {
+          boardLocalExerciseSave,
+        );
+if (createdEx?.success) {
           setSuccess(true);
         }
         checkResponse(createdEx);
@@ -61,7 +62,7 @@ export const useUploadTextStickerEx = (
         setIsLoading(false);
       }
     },
-    [lastSortIndex, lessonId, uploadImages, currentSortIndexToShift],
+    [lastSortIndex, lessonId, uploadImages, currentSortIndexToShift, boardLocalExerciseSave],
   );
 
   return { isLoading, saveTextStickerEx, success };

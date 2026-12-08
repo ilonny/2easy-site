@@ -123,6 +123,72 @@ type TPinLayout = {
   snapshot?: string;
 };
 
+const widgetsLayoutEqual = (a: TWidgetLayout[], b: TWidgetLayout[]) => {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const x = a[i];
+    const y = b[i];
+    if (
+      x.elementId !== y.elementId ||
+      x.left !== y.left ||
+      x.top !== y.top ||
+      x.width !== y.width ||
+      x.height !== y.height ||
+      x.sceneWidth !== y.sceneWidth ||
+      x.sceneHeight !== y.sceneHeight ||
+      x.exId !== y.exId ||
+      x.lessonId !== y.lessonId ||
+      x.embedId !== y.embedId ||
+      x.title !== y.title ||
+      x.exType !== y.exType ||
+      x.exSnapshot !== y.exSnapshot
+    ) {
+      return false;
+    }
+  }
+  return true;
+};
+
+const pinsLayoutEqual = (a: TPinLayout[], b: TPinLayout[]) => {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const x = a[i];
+    const y = b[i];
+    if (
+      x.elementId !== y.elementId ||
+      x.left !== y.left ||
+      x.top !== y.top ||
+      x.width !== y.width ||
+      x.height !== y.height ||
+      x.studentName !== y.studentName ||
+      x.snapshot !== y.snapshot
+    ) {
+      return false;
+    }
+  }
+  return true;
+};
+
+/** True when widget intersects the visible host (with margin) — skip offscreen ExViewer. */
+const isWidgetNearViewport = (
+  widget: TWidgetLayout,
+  host: HTMLElement | null,
+) => {
+  if (!host) return true;
+  const margin = 120;
+  const hb = host.getBoundingClientRect();
+  const left = hb.left + widget.left;
+  const top = hb.top + widget.top;
+  const right = left + widget.width;
+  const bottom = top + widget.height;
+  return !(
+    right < hb.left - margin ||
+    left > hb.right + margin ||
+    bottom < hb.top - margin ||
+    top > hb.bottom + margin
+  );
+};
+
 type TStudentOption = {
   id: number;
   name: string;
@@ -137,7 +203,10 @@ type TProps = {
   canEditContent: boolean;
   students?: TStudentOption[];
   onActiveStudentChange?: (studentId: number) => void;
-  onEditExercise?: (ex: TBoardExItem) => void;
+  onEditExercise?: (args: {
+    ex: TBoardExItem;
+    elementId: string;
+  }) => void;
   onPinAnswer?: (args: {
     exId: number;
     lessonId: number;
@@ -188,6 +257,7 @@ export const BoardExerciseOverlay: FC<TProps> = ({
   const placeActiveRef = useRef(placeActive);
   const zoomRef = useRef(zoomValue);
   const punchActiveRef = useRef(false);
+  const styleFixedIdsRef = useRef<Set<string>>(new Set());
   const headerDragRef = useRef<{
     elementId: string;
     pointerId: number;
@@ -203,6 +273,15 @@ export const BoardExerciseOverlay: FC<TProps> = ({
    */
   const widgetsInteractive = !placeActive && activeTool === "selection";
   const canDragByHeader = widgetsInteractive && canEditContent;
+
+  const focusExcalidraw = useCallback(() => {
+    const root =
+      (hostRef.current?.closest(".excalidraw") as HTMLElement | null) ||
+      (document.querySelector(
+        "[data-board-editor-wrap] .excalidraw",
+      ) as HTMLElement | null);
+    root?.focus?.({ preventScroll: true });
+  }, []);
 
   const beginHeaderDrag = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>, elementId: string) => {
@@ -242,8 +321,10 @@ export const BoardExerciseOverlay: FC<TProps> = ({
       });
 
       event.currentTarget.setPointerCapture(event.pointerId);
+      // Keep Excalidraw focused so Backspace/Delete still work after header drag.
+      focusExcalidraw();
     },
-    [api, canDragByHeader],
+    [api, canDragByHeader, focusExcalidraw],
   );
 
   const moveHeaderDrag = useCallback(
@@ -281,9 +362,54 @@ export const BoardExerciseOverlay: FC<TProps> = ({
         elements: api.getSceneElementsIncludingDeleted(),
         captureUpdate: CaptureUpdateAction.IMMEDIATELY,
       });
+      focusExcalidraw();
     },
-    [api],
+    [api, focusExcalidraw],
   );
+
+  // Backspace/Delete while exercise is selected via header (Excalidraw may not
+  // have focus because the chrome swallowed the pointer gesture).
+  useEffect(() => {
+    if (!api || !canEditContent) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Backspace" && event.key !== "Delete") return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.closest?.(
+          'input, textarea, select, [contenteditable="true"], [role="textbox"]',
+        )
+      ) {
+        return;
+      }
+      const selected = api.getAppState().selectedElementIds || {};
+      const ids = Object.keys(selected).filter((id) => Boolean(selected[id]));
+      if (!ids.length) return;
+      const idSet = new Set(ids);
+      const selectedElements = api
+        .getSceneElements()
+        .filter((el) => idSet.has(el.id) && !el.isDeleted);
+      if (!selectedElements.length) return;
+      const hasBoardEx = selectedElements.some((el) =>
+        isBoardExerciseElement(el),
+      );
+      if (!hasBoardEx) return;
+
+      event.preventDefault();
+      event.stopPropagation();
+      for (const el of selectedElements) {
+        mutateElement(el as never, { isDeleted: true });
+      }
+      api.updateScene({
+        elements: api.getSceneElementsIncludingDeleted(),
+        appState: { selectedElementIds: {} },
+        captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+      });
+      focusExcalidraw();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [api, canEditContent, focusExcalidraw]);
 
   useEffect(() => {
     widgetsRef.current = widgets;
@@ -497,16 +623,20 @@ export const BoardExerciseOverlay: FC<TProps> = ({
           if (!data) continue;
           // Keep anchor clear so the white HTML card under the canvas shows.
           // Rotation is unsupported for HTML exercise widgets — snap angle back.
-          const needsStyleFix =
-            element.backgroundColor !== "transparent" ||
-            (typeof element.opacity === "number" && element.opacity < 100) ||
-            (typeof element.angle === "number" && element.angle !== 0);
-          if (needsStyleFix) {
-            mutateElement(element as never, {
-              backgroundColor: "transparent",
-              opacity: 100,
-              angle: 0,
-            });
+          // Only mutate once per element id to avoid onChange/FPS churn.
+          if (!styleFixedIdsRef.current.has(element.id)) {
+            const needsStyleFix =
+              element.backgroundColor !== "transparent" ||
+              (typeof element.opacity === "number" && element.opacity < 100) ||
+              (typeof element.angle === "number" && element.angle !== 0);
+            if (needsStyleFix) {
+              mutateElement(element as never, {
+                backgroundColor: "transparent",
+                opacity: 100,
+                angle: 0,
+              });
+            }
+            styleFixedIdsRef.current.add(element.id);
           }
           lessonIds.push(data.lessonId);
           const { x, y } = sceneCoordsToViewportCoords(
@@ -559,8 +689,10 @@ export const BoardExerciseOverlay: FC<TProps> = ({
         );
       }
 
-      setWidgets(nextWidgets);
-      setPins(nextPins);
+      setWidgets((prev) =>
+        widgetsLayoutEqual(prev, nextWidgets) ? prev : nextWidgets,
+      );
+      setPins((prev) => (pinsLayoutEqual(prev, nextPins) ? prev : nextPins));
     };
 
     const schedule = () => {
@@ -590,17 +722,17 @@ export const BoardExerciseOverlay: FC<TProps> = ({
       <>
         {widgets.map((widget) => {
           const fromCatalog = exercisesById[widget.exId];
-          const ex: TBoardExItem | undefined = fromCatalog
-            ? fromCatalog
-            : widget.exSnapshot?.type
-              ? {
-                  id: widget.exId,
-                  type: widget.exSnapshot.type,
-                  lesson_id: widget.lessonId,
-                  data: widget.exSnapshot.data || {},
-                  title: widget.exSnapshot.title || widget.title,
-                }
-              : undefined;
+          // Prefer board-local snapshot (clone) so edits on the board don't
+          // depend on / get overwritten by the source 2easy lesson catalog.
+          const ex: TBoardExItem | undefined = widget.exSnapshot?.type
+            ? {
+                id: widget.exId,
+                type: widget.exSnapshot.type,
+                lesson_id: widget.lessonId,
+                data: widget.exSnapshot.data || {},
+                title: widget.exSnapshot.title || widget.title,
+              }
+            : fromCatalog;
           const title = (() => {
             if (ex) {
               const fromCatalog = titleFromEx(ex);
@@ -692,7 +824,12 @@ export const BoardExerciseOverlay: FC<TProps> = ({
                     <button
                       type="button"
                       className={styles.chromeBtn}
-                      onClick={() => onEditExercise?.(ex)}
+                      onClick={() =>
+                        onEditExercise?.({
+                          ex,
+                          elementId: widget.elementId,
+                        })
+                      }
                     >
                       Изменить
                     </button>
@@ -721,7 +858,7 @@ export const BoardExerciseOverlay: FC<TProps> = ({
                   ) : null}
                 </div>
                 <div className={styles.body}>
-                  {ex ? (
+                  {ex && isWidgetNearViewport(widget, host) ? (
                     <EditorLessonIdProvider
                       lessonId={
                         widget.lessonId ||
@@ -738,6 +875,8 @@ export const BoardExerciseOverlay: FC<TProps> = ({
                         isPresentationMode={false}
                       />
                     </EditorLessonIdProvider>
+                  ) : ex ? (
+                    <div className={styles.missing}>Задание за пределами экрана…</div>
                   ) : (
                     <div className={styles.missing}>
                       {(() => {

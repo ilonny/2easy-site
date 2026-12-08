@@ -319,6 +319,24 @@ export const stampBoardExerciseSnapshot = (
   if (!element) return false;
   const existing = readBoardExerciseData(element);
   if (existing?.exSnapshot?.type) return false;
+  return writeBoardExerciseSnapshot(api, elementId, snapshot);
+};
+
+/**
+ * Always write/replace the board-local exercise clone (exSnapshot).
+ * Used after teacher edits a foreign/standalone board widget so the 2easy
+ * original lesson exercise stays untouched.
+ */
+export const writeBoardExerciseSnapshot = (
+  api: ExcalidrawImperativeAPI,
+  elementId: string,
+  snapshot: TBoardExSnapshot,
+) => {
+  const element = api
+    .getSceneElements()
+    .find((el) => el.id === elementId && isBoardExerciseElement(el));
+  if (!element) return false;
+  const existing = readBoardExerciseData(element);
   mutateElement(element as never, {
     customData: {
       ...(element.customData || {}),
@@ -335,11 +353,43 @@ export const stampBoardExerciseSnapshot = (
   return true;
 };
 
+/** Flatten lesson/catalog exercise into EditorRootModal defaultValues shape. */
+export const flattenBoardExForEditor = (
+  ex: {
+    id?: number;
+    type?: string;
+    data?: Record<string, unknown> | null;
+    sortIndex?: number;
+    title?: string;
+  },
+  opts?: { stripId?: boolean },
+) => {
+  const data =
+    ex.data && typeof ex.data === "object" && !Array.isArray(ex.data)
+      ? ex.data
+      : {};
+  return {
+    ...data,
+    ...(opts?.stripId ? {} : { id: ex.id }),
+    type: ex.type,
+    sortIndex: ex.sortIndex,
+    ...(typeof ex.title === "string" && ex.title && !data.title
+      ? { title: ex.title }
+      : {}),
+  };
+};
+
 /** Retarget an existing board widget to a copied exercise on the board lesson. */
 export const retargetBoardExerciseAnchor = (
   api: ExcalidrawImperativeAPI,
   elementId: string,
-  args: { exId: number; lessonId: number; title?: string; exType?: string },
+  args: {
+    exId: number;
+    lessonId: number;
+    title?: string;
+    exType?: string;
+    exSnapshot?: TBoardExSnapshot;
+  },
 ) => {
   const element = api
     .getSceneElements()
@@ -355,6 +405,7 @@ export const retargetBoardExerciseAnchor = (
       lessonId: args.lessonId,
       title: args.title ?? element.customData?.title ?? "",
       exType: args.exType ?? element.customData?.exType ?? "",
+      ...(args.exSnapshot ? { exSnapshot: args.exSnapshot } : {}),
     },
   });
   api.updateScene({

@@ -1,8 +1,10 @@
 "use client";
 
-import { checkResponse, fetchPostJson } from "@/api";
+import { checkResponse } from "@/api";
 import { useEditorLessonId } from "@/app/editor/hooks/useEditorLessonId";
-import { useCallback, useState } from "react";
+import { EditorContext } from "@/app/editor/context";
+import { postExerciseCreate } from "@/app/editor/helpers/postExerciseCreate";
+import { useCallback, useContext, useState } from "react";
 import { TTrueFalseData } from "../TrueFalse/types";
 import { useUploadImage } from "@/hooks/useUploadImage";
 import {
@@ -14,6 +16,7 @@ export const useUploadTrueFalseEx = (
   lastSortIndex: number,
   currentSortIndexToShift?: number,
 ) => {
+  const { boardLocalExerciseSave } = useContext(EditorContext);
   const lessonId = useEditorLessonId();
   const [isLoading, setIsLoading] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -42,10 +45,8 @@ export const useUploadTrueFalseEx = (
           savedAttachments,
         ).filter((i) => !!i?.path);
 
-        const createdExRes = await fetchPostJson({
-          path: "/ex/create",
-          isSecure: true,
-          data: {
+        const createdEx = await postExerciseCreate(
+          {
             lesson_id: lessonId,
             id: data.id,
             type: "TRUE_FALSE",
@@ -61,9 +62,9 @@ export const useUploadTrueFalseEx = (
               data.sortIndex === 0 ? 0 : data.sortIndex || lastSortIndex || 0,
             currentSortIndexToShift,
           },
-        });
-        const createdEx = await createdExRes.json();
-        if (createdEx?.success) {
+          boardLocalExerciseSave,
+        );
+if (createdEx?.success) {
           setSuccess(true);
         }
         checkResponse(createdEx);
@@ -71,7 +72,7 @@ export const useUploadTrueFalseEx = (
         setIsLoading(false);
       }
     },
-    [currentSortIndexToShift, lastSortIndex, lessonId, uploadImages],
+    [currentSortIndexToShift, lastSortIndex, lessonId, uploadImages, boardLocalExerciseSave],
   );
 
   return { isLoading, saveTrueFalseEx, success };

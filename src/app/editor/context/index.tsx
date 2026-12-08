@@ -1,11 +1,25 @@
 "use client";
-import { createContext, Dispatch, SetStateAction, useState } from "react";
+import {
+  createContext,
+  Dispatch,
+  ReactNode,
+  SetStateAction,
+  useState,
+} from "react";
+
+/** Board-local exercise save: skip /ex/create and persist onto the board clone. */
+export type TBoardLocalExerciseSave = (args: {
+  type: string;
+  data: Record<string, unknown>;
+  id?: number;
+}) => Promise<{ id?: number } | void>;
 
 export type TContextValue = {
   scrollToExId: number | undefined;
   setScrollToExId: Dispatch<SetStateAction<number | undefined>>;
   lessonIdOverride?: string | number | null;
   setLessonIdOverride: Dispatch<SetStateAction<string | number | null>>;
+  boardLocalExerciseSave?: TBoardLocalExerciseSave | null;
 };
 
 export const EditorContext = createContext<TContextValue>({
@@ -13,12 +27,13 @@ export const EditorContext = createContext<TContextValue>({
   setScrollToExId: () => {},
   lessonIdOverride: null,
   setLessonIdOverride: () => {},
+  boardLocalExerciseSave: null,
 });
 
 export const EditorContextProvider = ({
   children,
 }: {
-  children: React.ReactNode;
+  children: ReactNode;
 }) => {
   const [scrollToExId, setScrollToExId] = useState<number | undefined>();
   const [lessonIdOverride, setLessonIdOverride] = useState<
@@ -32,6 +47,7 @@ export const EditorContextProvider = ({
         setScrollToExId,
         lessonIdOverride,
         setLessonIdOverride,
+        boardLocalExerciseSave: null,
       }}
     >
       {children}

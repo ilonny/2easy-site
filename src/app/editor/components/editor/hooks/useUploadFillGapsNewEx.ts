@@ -1,8 +1,10 @@
 "use client";
 
-import { checkResponse, fetchPostJson } from "@/api";
+import { checkResponse } from "@/api";
 import { useEditorLessonId } from "@/app/editor/hooks/useEditorLessonId";
-import { useCallback, useState } from "react";
+import { EditorContext } from "@/app/editor/context";
+import { postExerciseCreate } from "@/app/editor/helpers/postExerciseCreate";
+import { useCallback, useContext, useState } from "react";
 import { TFillGapsNewData } from "../FillGapsNew/types";
 import { useUploadImage } from "@/hooks/useUploadImage";
 import {
@@ -14,6 +16,7 @@ export const useUploadFillGapsNewEx = (
   lastSortIndex: number,
   currentSortIndexToShift?: number,
 ) => {
+  const { boardLocalExerciseSave } = useContext(EditorContext);
   const lessonId = useEditorLessonId();
   const [isLoading, setIsLoading] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -42,10 +45,8 @@ export const useUploadFillGapsNewEx = (
           savedAttachments,
         ).filter((i) => !!i?.path);
 
-        const createdExRes = await fetchPostJson({
-          path: "/ex/create",
-          isSecure: true,
-          data: {
+        const createdEx = await postExerciseCreate(
+          {
             lesson_id: lessonId,
             id: data.id,
             type: "FILL_GAPS_NEW",
@@ -63,9 +64,9 @@ export const useUploadFillGapsNewEx = (
               data.sortIndex === 0 ? 0 : data.sortIndex || lastSortIndex || 0,
             currentSortIndexToShift,
           },
-        });
-        const createdEx = await createdExRes.json();
-        if (createdEx?.success) {
+          boardLocalExerciseSave,
+        );
+if (createdEx?.success) {
           setSuccess(true);
         }
         checkResponse(createdEx);
@@ -73,7 +74,7 @@ export const useUploadFillGapsNewEx = (
         setIsLoading(false);
       }
     },
-    [currentSortIndexToShift, lastSortIndex, lessonId, uploadImages],
+    [currentSortIndexToShift, lastSortIndex, lessonId, uploadImages, boardLocalExerciseSave],
   );
 
   return { isLoading, saveFillGapsNewEx, success };
