@@ -213,7 +213,13 @@ export const PaymentForm = (props: TProps) => {
           name: profile?.name,
           surname: profile?.surname || "",
         },
-        metadata: { response, type },
+        metadata: {
+          response,
+          type,
+          // Explicit ids — CloudPayments may strip nested response shape
+          paymentId: response.id,
+          user_id: response.user_id,
+        },
         paymentSchema: "Single",
         type,
         receipt: buildReceipt(paidAmount),
