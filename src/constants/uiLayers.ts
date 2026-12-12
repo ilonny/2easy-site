@@ -36,3 +36,13 @@ export const OVERLAY_ABOVE_HEADER_Z_CLASS = "site-overlay-layer";
  * inside EditorRootModal). Always above `site-overlay-layer`, below the menu.
  */
 export const NESTED_OVERLAY_Z_CLASS = "site-nested-overlay-layer";
+
+/**
+ * NextUI modal slots for a dialog opened on top of a `site-overlay-layer` sheet
+ * (start-lesson student list is z-70). Default NextUI z-50 paints behind it.
+ * `!items-center` beats placement "auto", which docks the dialog to the bottom.
+ */
+export const nestedOverlayModalClassNames = {
+  backdrop: NESTED_OVERLAY_Z_CLASS,
+  wrapper: `${NESTED_OVERLAY_Z_CLASS} !items-center`,
+};
