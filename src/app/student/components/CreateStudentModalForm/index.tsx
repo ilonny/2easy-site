@@ -18,6 +18,7 @@ import {
   brandModalClassNames,
   brandPrimaryBtnClassName,
 } from "@/components/brandUi";
+import { nestedOverlayModalClassNames } from "@/constants/uiLayers";
 
 type TProps = {
   isVisible: boolean;
@@ -78,7 +79,15 @@ export const CreateStudentModalForm: FC<TProps> = ({
       size="xl"
       isOpen={isVisible}
       onClose={() => setIsVisible(false)}
-      classNames={brandModalClassNames}
+      placement="center"
+      scrollBehavior="inside"
+      // The start-lesson sheet uses site-overlay-layer (z-70) and covers the
+      // viewport. Default z-50 plus placement "auto" leaves this form behind it.
+      classNames={{
+        ...brandModalClassNames,
+        ...nestedOverlayModalClassNames,
+        base: `${brandModalClassNames.base} !my-4 max-h-[min(85dvh,calc(100dvh-2rem))]`,
+      }}
     >
       <ModalContent>
         <ModalHeader>
