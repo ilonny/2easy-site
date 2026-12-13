@@ -1052,8 +1052,11 @@
     "pmTransferLesson": "Separate lessons — Create a Lesson, then Import archive.",
     "pmTransferCourse": "A whole textbook — Create course, then Import archive.",
     "pmTransferHelp": "A detailed guide is available via the “?” button on the creation screen.",
-    "pmTransferOpen": "Open Lesson plans"
+    "pmTransferOpen": "Open Lesson plans",
+    "prizeWheelHint": "We're giving away gifts — just spin the wheel",
+    "prizeWheelSpin": "Spin"
   },
+
   "videoCall": {
     "title": "Video call",
     "resize": "Resize",
