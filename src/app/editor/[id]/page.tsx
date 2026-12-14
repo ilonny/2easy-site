@@ -56,6 +56,7 @@ import i18n from "@/i18n/config";
 import { parseRouteId } from "@/utils/parseRouteId";
 import { EditorAiAssistModal } from "../components/EditorAiAssistModal";
 import { useCatalogWorkspace } from "@/app/school/lib/catalogWorkspace";
+import { safeInternalPath, withReturnTo } from "../lib/editorBack";
 
 export default function EditorPage() {
   withLogin();
@@ -64,6 +65,8 @@ export default function EditorPage() {
   const router = useRouter();
   const lessonId = parseRouteId(params?.id);
   const contextStudentId = Number(searchParams?.get("student_id") || 0) || 0;
+  const returnTo = safeInternalPath(searchParams?.get("returnTo"));
+  const backHref = returnTo || "/lesson_plans";
   const { profile } = useContext(AuthContext);
   const catalogWorkspace = useCatalogWorkspace();
   const workspaceKey = `${catalogWorkspace.workspaceScope || ""}:${
@@ -194,7 +197,10 @@ export default function EditorPage() {
           setIsPersonalHomework(true);
           if (personalId !== currentId) {
             router.replace(
-              `/editor/${personalId}?student_id=${contextStudentId}`,
+              withReturnTo(
+                `/editor/${personalId}?student_id=${contextStudentId}`,
+                safeInternalPath(searchParams?.get("returnTo")),
+              ),
             );
           }
           return;
@@ -215,7 +221,10 @@ export default function EditorPage() {
           setIsPersonalHomework(true);
           if (personalId !== currentId) {
             router.replace(
-              `/editor/${personalId}?student_id=${contextStudentId}`,
+              withReturnTo(
+                `/editor/${personalId}?student_id=${contextStudentId}`,
+                safeInternalPath(searchParams?.get("returnTo")),
+              ),
             );
           }
         }
@@ -232,6 +241,7 @@ export default function EditorPage() {
     lesson?.lesson_id_homework,
     lessonId,
     router,
+    searchParams,
   ]);
 
   const onChooseTemplate = useCallback((template: TTemplate) => {
@@ -384,7 +394,7 @@ export default function EditorPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="max-w-full min-w-0 overflow-x-auto pb-0.5 [-webkit-overflow-scrolling:touch]">
               <Link
-                href="/lesson_plans"
+                href={backHref}
                 className="text-sm font-bold tracking-brand text-brand-violet hover:opacity-80"
               >
                 ← <T k="editor.myLessons" />
@@ -423,7 +433,10 @@ export default function EditorPage() {
                     )}
                     {!!lesson?.lesson_id_homework && (
                       <Link
-                        href={`/editor/${lesson.lesson_id_homework}`}
+                        href={withReturnTo(
+                          `/editor/${lesson.lesson_id_homework}`,
+                          returnTo,
+                        )}
                         className="font-bold tracking-brand text-brand-violet"
                       >
                         <Button
@@ -450,7 +463,7 @@ export default function EditorPage() {
           >
             {" "}
             {/* Добавляем класс 'group' сюда */}
-            <div className="w-[100%] lg:pl-[90px] text-[22px] sm:text-[28px] md:text-[32px] lg:text-[44px] leading-tight px-1">
+            <div className="w-full px-1 text-[22px] leading-tight sm:text-[28px] md:text-[32px] lg:px-14 lg:text-[44px]">
               <h1 className="text-center font-bold tracking-brand text-primary">
                 {lesson?.title}
               </h1>
@@ -544,7 +557,10 @@ export default function EditorPage() {
                       className="w-full max-w-[310px] min-w-0 lg:min-w-[310px]"
                       onClick={() => {
                         if (lesson?.homework_lesson_id) {
-                          window.location.pathname = `/editor/${lesson.homework_lesson_id}`;
+                          window.location.href = withReturnTo(
+                            `/editor/${lesson.homework_lesson_id}`,
+                            returnTo,
+                          );
                           return;
                         }
                         setHomeworkModalVisible(true);

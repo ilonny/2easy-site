@@ -39,6 +39,10 @@ import {
   useCatalogWorkspace,
   withWorkspacePath,
 } from "@/app/school/lib/catalogWorkspace";
+import {
+  courseReturnTo,
+  withReturnTo,
+} from "@/app/editor/lib/editorBack";
 import { BoardsTabPanel } from "@/app/board/components/BoardsTabPanel";
 import { BrandPill } from "@/components/BrandPill";
 import { StudentSchedulePanel } from "@/app/student-account/components/StudentSchedulePanel";
@@ -398,7 +402,23 @@ export const ProfileLessons = (props: TProps) => {
         getCourseLessons(currentCourse.id, studentId);
       }
       if (lessonId) {
-        router.push(withWorkspacePath("/editor/" + lessonId, catalogWorkspace));
+        let returnTo = "";
+        if (currentCourse?.id) {
+          if (typeof window !== "undefined") {
+            returnTo = `${window.location.pathname}${window.location.search}`;
+          } else {
+            returnTo = courseReturnTo(currentCourse.id, {
+              studentId,
+              isStudent: !!isStudent,
+            });
+          }
+        }
+        router.push(
+          withWorkspacePath(
+            withReturnTo("/editor/" + lessonId, returnTo),
+            catalogWorkspace,
+          ),
+        );
       }
     },
     [
@@ -406,6 +426,7 @@ export const ProfileLessons = (props: TProps) => {
       currentCourse?.id,
       getCourseLessons,
       getLessons,
+      isStudent,
       refreshCatalog,
       router,
       setCreateLessonModalIsVisible,

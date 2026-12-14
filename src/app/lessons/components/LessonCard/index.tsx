@@ -46,6 +46,10 @@ import {
   useCatalogWorkspace,
   withWorkspacePath,
 } from "@/app/school/lib/catalogWorkspace";
+import {
+  courseReturnTo,
+  withReturnTo,
+} from "@/app/editor/lib/editorBack";
 
 const normalizeLevel = (tag: string) =>
   tag
@@ -141,6 +145,26 @@ export const LessonCard: FC<TProps> = ({
   const go = useCallback(
     (path: string) => router.push(withWorkspacePath(path, catalogWorkspace)),
     [catalogWorkspace, router],
+  );
+  const goEditor = useCallback(
+    (lessonId: string | number, extraQuery?: string) => {
+      const base = extraQuery
+        ? `/editor/${lessonId}?${extraQuery}`
+        : `/editor/${lessonId}`;
+      let returnTo = "";
+      if (currentCourse?.id) {
+        if (typeof window !== "undefined") {
+          returnTo = `${window.location.pathname}${window.location.search}`;
+        } else {
+          returnTo = courseReturnTo(currentCourse.id, {
+            studentId,
+            isStudent,
+          });
+        }
+      }
+      go(withReturnTo(base, returnTo));
+    },
+    [currentCourse?.id, go, isStudent, studentId],
   );
   const params = useParams();
   const { profile } = useContext(AuthContext);
@@ -501,7 +525,7 @@ export const LessonCard: FC<TProps> = ({
       isTeacher &&
       String(studentId ?? "").trim() === ""
     ) {
-      go("/editor/" + lesson?.id);
+      goEditor(lesson?.id);
       return;
     }
 
@@ -510,7 +534,7 @@ export const LessonCard: FC<TProps> = ({
       return;
     }
 
-    go("/editor/" + lesson?.id);
+    goEditor(lesson?.id);
   }, [
     isDisabled,
     disableClick,
@@ -527,6 +551,7 @@ export const LessonCard: FC<TProps> = ({
     isClosed,
     hasSubscription,
     go,
+    goEditor,
     studentId,
     profile?.studentId,
     params?.id,
@@ -894,7 +919,7 @@ export const LessonCard: FC<TProps> = ({
                   size="md"
                   onClick={(e) => {
                     e.stopPropagation();
-                    go(`/editor/${courseHomeworkCheck.homeworkId}`);
+                    goEditor(courseHomeworkCheck.homeworkId!);
                   }}
                 >
                   <T k="lessons.homeworkLabel" />
@@ -980,7 +1005,7 @@ export const LessonCard: FC<TProps> = ({
                     alwaysOpenLessonMode &&
                     String(studentId ?? "").trim() === "";
                   if (noStudentForTeacher) {
-                    go(`/editor/${lesson.id}`);
+                    goEditor(lesson.id);
                     return;
                   }
                   void openTeacherLessonForStudent();

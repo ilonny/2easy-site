@@ -1,0 +1,12 @@
+---
+description: 2easy-site stack conventions
+alwaysApply: true
+---
+
+# Site stack
+
+- Next.js + React + TanStack Query + NextUI. Prefer UI/logic under `src/`.
+- Scripts: `npm run lint`, `npm test`. Use existing component patterns.
+- Guest browse (catalog/search without login) must stay available unless the task says otherwise.
+- Prefer focused changes; do not rewrite design system casually.
+- Automated test role should run `npm run lint` and `npm test` when relevant.
