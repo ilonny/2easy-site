@@ -1054,9 +1054,7 @@
     "pmTransferLesson": "Отдельные уроки — «Создать урок», затем «Импортировать архив».",
     "pmTransferCourse": "Целый учебник — «Создать курс», затем «Импортировать архив».",
     "pmTransferHelp": "Подробная инструкция доступна по кнопке «?» на странице создания.",
-    "pmTransferOpen": "Открыть Lesson plans",
-    "prizeWheelHint": "Раздаем подарки, просто покрути колесо",
-    "prizeWheelSpin": "Крутить"
+    "pmTransferOpen": "Открыть Lesson plans"
   },
 
   "videoCall": {

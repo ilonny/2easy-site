@@ -1,6 +1,6 @@
 "use client";
 import { AuthContext } from "@/auth";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { FC, useCallback, useContext, useEffect, useState } from "react";
 import {
   Button,
@@ -18,8 +18,6 @@ import { fetchPostJson } from "@/api";
 
 /** Dismissed ProgressMe/Edvibe transfer hint. Separate from the old survey key. */
 const PM_TRANSFER_HINT_KEY = "pmTransferHintDismissed";
-/** Dismissed prize-wheel promo hint. */
-const PRIZE_WHEEL_HINT_KEY = "prizeWheelHintDismissed";
 
 const isLoggedInTeacher = (profile: {
   role_id?: number | string;
@@ -34,39 +32,17 @@ const isLoggedInTeacher = (profile: {
   return roleId === 1 || roleId === 2;
 };
 
-const HintCloseButton: FC<{ onClose: () => void }> = ({ onClose }) => (
-  <Image
-    onClick={(e) => {
-      e.stopPropagation();
-      onClose();
-    }}
-    priority={false}
-    src={Close}
-    alt="close"
-    style={{
-      flexShrink: 0,
-      position: "absolute",
-      right: -10,
-      top: -10,
-      cursor: "pointer",
-    }}
-  />
-);
-
 export const BodyContainer: FC<any> = ({ children }) => {
   const { profile } = useContext(AuthContext);
   const router = useRouter();
-  const pathname = usePathname();
-  const [pmHintDismissed, setPmHintDismissed] = useState(true);
-  const [prizeHintDismissed, setPrizeHintDismissed] = useState(true);
+  const [hintDismissed, setHintDismissed] = useState(true);
   const [transferModal, setTransferModal] = useState(false);
 
   useEffect(() => {
-    setPmHintDismissed(readFromLocalStorage(PM_TRANSFER_HINT_KEY) === "1");
-    setPrizeHintDismissed(readFromLocalStorage(PRIZE_WHEEL_HINT_KEY) === "1");
+    setHintDismissed(readFromLocalStorage(PM_TRANSFER_HINT_KEY) === "1");
   }, []);
 
-  const trackPmHintEvent = useCallback((event: "open" | "dismiss") => {
+  const trackHintEvent = useCallback((event: "open" | "dismiss") => {
     void fetchPostJson({
       path: "/pm-transfer-hint",
       isSecure: true,
@@ -74,37 +50,20 @@ export const BodyContainer: FC<any> = ({ children }) => {
     }).catch(() => {});
   }, []);
 
-  const dismissPmHint = useCallback(() => {
+  const dismissHint = useCallback(() => {
     writeToLocalStorage(PM_TRANSFER_HINT_KEY, "1");
-    setPmHintDismissed(true);
-    trackPmHintEvent("dismiss");
-  }, [trackPmHintEvent]);
+    setHintDismissed(true);
+    trackHintEvent("dismiss");
+  }, [trackHintEvent]);
 
   const openTransferHint = useCallback(() => {
     writeToLocalStorage(PM_TRANSFER_HINT_KEY, "1");
-    setPmHintDismissed(true);
+    setHintDismissed(true);
     setTransferModal(true);
-    trackPmHintEvent("open");
-  }, [trackPmHintEvent]);
+    trackHintEvent("open");
+  }, [trackHintEvent]);
 
-  const dismissPrizeHint = useCallback(() => {
-    writeToLocalStorage(PRIZE_WHEEL_HINT_KEY, "1");
-    setPrizeHintDismissed(true);
-  }, []);
-
-  const openPrizeHint = useCallback(() => {
-    writeToLocalStorage(PRIZE_WHEEL_HINT_KEY, "1");
-    setPrizeHintDismissed(true);
-    router.push("/get-your-prize");
-  }, [router]);
-
-  const isTeacher = isLoggedInTeacher(profile);
-  const showTransferHint = isTeacher && !pmHintDismissed;
-  const showPrizeHint =
-    isTeacher &&
-    !prizeHintDismissed &&
-    pathname !== "/get-your-prize";
-  const showHints = showTransferHint || showPrizeHint;
+  const showTransferHint = isLoggedInTeacher(profile) && !hintDismissed;
 
   useEffect(() => {
     // Логика перенаправления для студентов
@@ -125,43 +84,34 @@ export const BodyContainer: FC<any> = ({ children }) => {
   return (
     <>
       {children}
-      {showHints && (
-        <div className="fixed bottom-4 left-4 right-auto z-[4] flex max-w-[min(320px,calc(100vw-2rem))] flex-col gap-3 sm:bottom-6 sm:left-6 lg:bottom-[30px] lg:left-[30px]">
-          {showPrizeHint && (
-            <div className="relative">
-              <div className="flex flex-col gap-2 rounded-xl bg-primary px-4 py-3 text-primary-foreground shadow-md">
-                <p className="text-sm font-semibold leading-snug">
-                  <T
-                    k="body.prizeWheelHint"
-                    defaultText="Раздаем подарки, просто покрути колесо"
-                  />
-                </p>
-                <Button
-                  onPress={openPrizeHint}
-                  size="sm"
-                  className="h-9 bg-white font-semibold text-primary"
-                >
-                  <T k="body.prizeWheelSpin" defaultText="Крутить" />
-                </Button>
-              </div>
-              <HintCloseButton onClose={dismissPrizeHint} />
-            </div>
-          )}
-          {showTransferHint && (
-            <div className="relative">
-              <Button
-                onPress={openTransferHint}
-                color="primary"
-                className="h-auto min-h-10 w-full whitespace-normal px-4 py-3 text-left text-sm font-semibold leading-snug"
-              >
-                <T
-                  k="body.pmTransferHint"
-                  defaultText="Псс... перенесём ваши материалы с ProgressMe/Edvibe к нам"
-                />
-              </Button>
-              <HintCloseButton onClose={dismissPmHint} />
-            </div>
-          )}
+      {showTransferHint && (
+        <div className="fixed bottom-4 left-4 right-auto z-[4] max-w-[min(320px,calc(100vw-2rem))] sm:bottom-6 sm:left-6 lg:bottom-[30px] lg:left-[30px]">
+          <Button
+            onPress={openTransferHint}
+            color="primary"
+            className="h-auto min-h-10 whitespace-normal px-4 py-3 text-left text-sm font-semibold leading-snug"
+          >
+            <T
+              k="body.pmTransferHint"
+              defaultText="Псс... перенесём ваши материалы с ProgressMe/Edvibe к нам"
+            />
+          </Button>
+          <Image
+            onClick={(e) => {
+              e.stopPropagation();
+              dismissHint();
+            }}
+            priority={false}
+            src={Close}
+            alt="close"
+            style={{
+              flexShrink: 0,
+              position: "absolute",
+              right: -10,
+              top: -10,
+              cursor: "pointer",
+            }}
+          />
         </div>
       )}
       <Modal
