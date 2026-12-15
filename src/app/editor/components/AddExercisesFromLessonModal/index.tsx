@@ -35,6 +35,7 @@ const EX_TYPE_TO_TEMPLATE_KEY: Record<string, string> = {
   "match-word-column": "templates.matchWordColumn",
   test: "templates.test",
   "free-input-form": "templates.freeInput",
+  "voice-record": "templates.voiceRecord",
   int: "templates.integrations",
 };
 

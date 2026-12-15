@@ -13,6 +13,8 @@ import {
 import type { TBoard, TBoardParticipant } from "@/app/board/types";
 import { clientToSceneCoords } from "@/app/board/utils/boardExcalidrawCoords";
 import {
+  BOARD_EXERCISE_HEIGHT,
+  BOARD_EXERCISE_WIDTH,
   flattenBoardExForEditor,
   insertBoardExerciseAnchor,
   isBoardExerciseElement,
@@ -191,16 +193,17 @@ export const BoardExercisesLayer: FC<TProps> = ({
     }
   }, [activeStudentId, scopeStudentId, studentOptions]);
 
-  const [pending, setPending] = useState<TPendingEx | null>(null);
+  const [pendingQueue, setPendingQueue] = useState<TPendingEx[]>([]);
   const [ghostPos, setGhostPos] = useState<{ x: number; y: number } | null>(
     null,
   );
   const [editTarget, setEditTarget] = useState<TEditTarget | null>(null);
   const [editBusy, setEditBusy] = useState(false);
+  const placeActive = pendingQueue.length > 0;
 
   useEffect(() => {
-    onPlaceActiveChange?.(!!pending);
-  }, [onPlaceActiveChange, pending]);
+    onPlaceActiveChange?.(placeActive);
+  }, [onPlaceActiveChange, placeActive]);
 
   // Keep the picker in sync with newly created lesson exercises.
   useEffect(() => {
@@ -274,50 +277,54 @@ export const BoardExercisesLayer: FC<TProps> = ({
     return max;
   }, [primaryList]);
 
-  const armPlace = useCallback((ex: TBoardExItem, cursor?: { x: number; y: number }) => {
-    const lessonId = Number(ex.lesson_id || boardLessonId || 0);
-    const exId = Number(ex.id) || 0;
-    if (!exId || !lessonId) {
-      toast(
-        "Не удалось подготовить задание для постановки на доску",
-        { type: "error" },
-      );
-      return;
-    }
-    // Drop focus so rich-text toolbars / inputs don't steal the place click.
-    if (typeof document !== "undefined") {
-      (document.activeElement as HTMLElement | null)?.blur?.();
-    }
-    const title = ex.title || titleFromEx(ex);
-    const exSnapshot: TBoardExSnapshot | undefined = ex.type
-      ? {
-          type: String(ex.type),
-          data: (ex.data && typeof ex.data === "object" ? ex.data : {}) as Record<
-            string,
-            unknown
-          >,
-          title,
-        }
-      : undefined;
-    setPending({
-      exId,
-      lessonId,
-      title,
-      exType: ex.type,
-      exSnapshot,
-    });
-    // Seed ghost immediately so place mode feels responsive even before move.
-    if (cursor) {
-      setGhostPos(cursor);
-    } else if (typeof window !== "undefined") {
-      setGhostPos({
-        x: Math.round(window.innerWidth / 2),
-        y: Math.round(window.innerHeight / 2),
-      });
-    } else {
-      setGhostPos(null);
-    }
-  }, [boardLessonId]);
+  const toPendingEx = useCallback(
+    (ex: TBoardExItem): TPendingEx | null => {
+      const lessonId = Number(ex.lesson_id || boardLessonId || 0);
+      const exId = Number(ex.id) || 0;
+      if (!exId || !lessonId) return null;
+      const title = ex.title || titleFromEx(ex);
+      const exSnapshot: TBoardExSnapshot | undefined = ex.type
+        ? {
+            type: String(ex.type),
+            data: (ex.data && typeof ex.data === "object"
+              ? ex.data
+              : {}) as Record<string, unknown>,
+            title,
+          }
+        : undefined;
+      return {
+        exId,
+        lessonId,
+        title,
+        exType: ex.type,
+        exSnapshot,
+      };
+    },
+    [boardLessonId],
+  );
+
+  const armPlaceQueue = useCallback(
+    (items: TPendingEx[], cursor?: { x: number; y: number }) => {
+      if (!items.length) return;
+      // Drop focus so rich-text toolbars / inputs don't steal the place click.
+      if (typeof document !== "undefined") {
+        (document.activeElement as HTMLElement | null)?.blur?.();
+      }
+      setPendingQueue(items);
+      // Seed ghost immediately so place mode feels responsive even before move.
+      if (cursor) {
+        setGhostPos(cursor);
+      } else if (typeof window !== "undefined") {
+        setGhostPos({
+          x: Math.round(window.innerWidth / 2),
+          y: Math.round(window.innerHeight / 2),
+        });
+      } else {
+        setGhostPos(null);
+      }
+    },
+    [],
+  );
 
   /**
    * In-lesson boards: students often cannot open foreign lessons, so copy into
@@ -325,7 +332,11 @@ export const BoardExercisesLayer: FC<TProps> = ({
    * exercise on its source lesson and load it via sceneLessonIds catalog.
    */
   const ensureBoardLessonExercise = useCallback(
-    async (ex: TBoardExItem): Promise<TBoardExItem | null> => {
+    async (
+      ex: TBoardExItem,
+      sortCursor?: number,
+      options?: { quiet?: boolean },
+    ): Promise<TBoardExItem | null> => {
       const sourceLessonId = Number(ex.lesson_id || 0);
       if (!boardLessonId) {
         if (!sourceLessonId) {
@@ -342,37 +353,79 @@ export const BoardExercisesLayer: FC<TProps> = ({
       const copied = await copyExerciseToLesson(
         ex,
         boardLessonId,
-        nextSortCursor(),
+        sortCursor ?? nextSortCursor(),
       );
       if (!copied) {
         toast("Не удалось скопировать задание в урок доски", { type: "error" });
         return null;
       }
       await refreshLesson(boardLessonId);
-      toast("Задание скопировано в этот урок — так его увидят ученики", {
-        type: "info",
-      });
+      if (!options?.quiet) {
+        toast("Задание скопировано в этот урок — так его увидят ученики", {
+          type: "info",
+        });
+      }
       return copied;
     },
     [boardLessonId, nextSortCursor, refreshLesson],
   );
 
-  const handlePickExisting = useCallback(
-    async (ex: TBoardExItem) => {
-      if (pickBusy) return;
+  const handlePickMany = useCallback(
+    async (exList: TBoardExItem[]) => {
+      if (pickBusy || !exList.length) return;
       setPickBusy(true);
       try {
-        const ready = await ensureBoardLessonExercise(ex);
-        if (!ready) return;
-        armPlace(ready);
+        const readyList: TPendingEx[] = [];
+        let sortCursor = nextSortCursor();
+        let copiedCount = 0;
+        for (const ex of exList) {
+          const sourceLessonId = Number(ex.lesson_id || 0);
+          const needsCopy =
+            !!boardLessonId &&
+            !!sourceLessonId &&
+            sourceLessonId !== boardLessonId;
+          const ready = await ensureBoardLessonExercise(
+            ex,
+            needsCopy ? sortCursor : undefined,
+            { quiet: true },
+          );
+          if (!ready) continue;
+          if (needsCopy) {
+            copiedCount += 1;
+            sortCursor =
+              Math.max(sortCursor, Number(ready.sortIndex || 0) || 0) + 1;
+          }
+          const pending = toPendingEx(ready);
+          if (pending) readyList.push(pending);
+        }
+        if (!readyList.length) {
+          toast("Не удалось подготовить задания для доски", { type: "error" });
+          return;
+        }
+        if (copiedCount > 0) {
+          toast(
+            copiedCount === 1
+              ? "Задание скопировано в этот урок — так его увидят ученики"
+              : `Скопировано ${copiedCount} заданий в этот урок — так их увидят ученики`,
+            { type: "info" },
+          );
+        }
+        armPlaceQueue(readyList);
       } catch (error) {
         console.error(error);
-        toast("Не удалось подготовить задание для доски", { type: "error" });
+        toast("Не удалось подготовить задания для доски", { type: "error" });
       } finally {
         setPickBusy(false);
       }
     },
-    [armPlace, ensureBoardLessonExercise, pickBusy],
+    [
+      armPlaceQueue,
+      boardLessonId,
+      ensureBoardLessonExercise,
+      nextSortCursor,
+      pickBusy,
+      toPendingEx,
+    ],
   );
 
   const handleEditExercise = useCallback(
@@ -549,7 +602,11 @@ export const BoardExercisesLayer: FC<TProps> = ({
   );
 
   useEffect(() => {
-    if (!pending || !api) return;
+    if (!pendingQueue.length || !api) return;
+    const queue = pendingQueue;
+    const cols = 3;
+    const gapX = BOARD_EXERCISE_WIDTH + 24;
+    const gapY = BOARD_EXERCISE_HEIGHT + 24;
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Element | null;
       if (!target) return;
@@ -562,22 +619,38 @@ export const BoardExercisesLayer: FC<TProps> = ({
       event.preventDefault();
       event.stopPropagation();
       const point = clientToSceneCoords(api, event.clientX, event.clientY);
-      insertBoardExerciseAnchor(api, {
-        exId: pending.exId,
-        lessonId: pending.lessonId,
-        title: pending.title,
-        exType: pending.exType,
-        exSnapshot: pending.exSnapshot,
-        at: point,
+      const lessonIds = new Set<number>();
+      queue.forEach((item, index) => {
+        const col = index % cols;
+        const row = Math.floor(index / cols);
+        insertBoardExerciseAnchor(api, {
+          exId: item.exId,
+          lessonId: item.lessonId,
+          title: item.title,
+          exType: item.exType,
+          exSnapshot: item.exSnapshot,
+          at: {
+            x: point.x + col * gapX,
+            y: point.y + row * gapY,
+          },
+        });
+        if (item.lessonId) lessonIds.add(item.lessonId);
       });
-      setPending(null);
+      setPendingQueue([]);
       setGhostPos(null);
-      toast("Задание поставлено на доску", { type: "success", autoClose: 1800 });
-      void refreshLesson(pending.lessonId);
+      toast(
+        queue.length === 1
+          ? "Задание поставлено на доску"
+          : `Поставлено ${queue.length} заданий`,
+        { type: "success", autoClose: 1800 },
+      );
+      Array.from(lessonIds).forEach((lessonId) => {
+        void refreshLesson(lessonId);
+      });
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setPending(null);
+        setPendingQueue([]);
         setGhostPos(null);
       }
     };
@@ -587,7 +660,7 @@ export const BoardExercisesLayer: FC<TProps> = ({
       window.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [api, pending, refreshLesson]);
+  }, [api, pendingQueue, refreshLesson]);
 
   const handleCreated = useCallback(
     async (exId: number, lessonId: number) => {
@@ -623,7 +696,7 @@ export const BoardExercisesLayer: FC<TProps> = ({
         return;
       }
       // Always arm place even if catalog refresh fails — we already have exId.
-      armPlace({
+      const pending = toPendingEx({
         id: resolvedId,
         type: found?.type || "free-input-form",
         lesson_id: targetLessonId || found?.lesson_id,
@@ -632,8 +705,23 @@ export const BoardExercisesLayer: FC<TProps> = ({
           found?.title ||
           titleFromEx(found || { type: "free-input-form" }),
       });
+      if (!pending) {
+        toast(
+          "Не удалось подготовить задание для постановки на доску",
+          { type: "error" },
+        );
+        return;
+      }
+      armPlaceQueue([pending]);
     },
-    [armPlace, boardLessonId, byId, fetchLessonList, refreshLesson],
+    [
+      armPlaceQueue,
+      boardLessonId,
+      byId,
+      fetchLessonList,
+      refreshLesson,
+      toPendingEx,
+    ],
   );
 
   // Teachers can edit widget content on lesson boards and standalone boards
@@ -659,11 +747,11 @@ export const BoardExercisesLayer: FC<TProps> = ({
           isTeacher && canEditContent ? handleRepairForeign : undefined
         }
         repairBusy={pickBusy || editBusy}
-        placeActive={!!pending}
+        placeActive={placeActive}
         onLessonIdsChange={setSceneLessonIds}
       />
 
-      {pending ? (
+      {placeActive ? (
         <>
           <div
             role="status"
@@ -690,8 +778,17 @@ export const BoardExercisesLayer: FC<TProps> = ({
             }}
           >
             <span style={{ flex: "1 1 auto", minWidth: 0 }}>
-              Кликните на доску, чтобы поставить «
-              {(pending.title || "задание").slice(0, 42)}»
+              {pendingQueue.length === 1 ? (
+                <>
+                  Кликните на доску, чтобы поставить «
+                  {(pendingQueue[0]?.title || "задание").slice(0, 42)}»
+                </>
+              ) : (
+                <>
+                  Кликните на доску, чтобы поставить {pendingQueue.length}{" "}
+                  заданий
+                </>
+              )}
               <span style={{ fontWeight: 500, opacity: 0.85 }}>
                 {" "}
                 · Esc — отмена
@@ -700,7 +797,7 @@ export const BoardExercisesLayer: FC<TProps> = ({
             <button
               type="button"
               onClick={() => {
-                setPending(null);
+                setPendingQueue([]);
                 setGhostPos(null);
               }}
               style={{
@@ -720,7 +817,13 @@ export const BoardExercisesLayer: FC<TProps> = ({
             </button>
           </div>
           <BoardPlaceGhost
-            payload={{ kind: "exercise", title: pending.title }}
+            payload={{
+              kind: "exercise",
+              title:
+                pendingQueue.length === 1
+                  ? pendingQueue[0]?.title
+                  : `${pendingQueue.length} заданий`,
+            }}
             initialPos={ghostPos}
           />
         </>
@@ -733,8 +836,8 @@ export const BoardExercisesLayer: FC<TProps> = ({
         primaryList={primaryList}
         primaryLoading={loading}
         fetchLessonList={fetchLessonList}
-        onPickExisting={(ex) => {
-          void handlePickExisting(ex);
+        onPickMany={(exList) => {
+          void handlePickMany(exList);
         }}
         onCreated={handleCreated}
       />

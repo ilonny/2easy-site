@@ -191,6 +191,7 @@ const getDataMapper = (type: string) => {
     case "TABLES":
       return mapFillGapsNewExData;
     case "free-input-form":
+    case "voice-record":
     case "test":
       return mapImageExData;
     default:

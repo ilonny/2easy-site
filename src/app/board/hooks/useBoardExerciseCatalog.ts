@@ -20,6 +20,7 @@ export type TBoardExItem = {
 
 const EX_TYPE_LABELS: Record<string, string> = {
   "free-input-form": "Поле для ответа",
+  "voice-record": "Запись аудио",
   "text-default": "Текст",
   "text-sticker": "Стикер",
   "text-checklist": "Чеклист",

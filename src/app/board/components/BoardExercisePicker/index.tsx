@@ -16,10 +16,12 @@ import { AuthContext } from "@/auth";
 import Bg from "@/assets/images/create_lesson_bg_card.png";
 import {
   Button,
+  Checkbox,
   Input,
   Modal,
   ModalBody,
   ModalContent,
+  ModalFooter,
   ModalHeader,
   Spinner,
 } from "@nextui-org/react";
@@ -45,7 +47,7 @@ type TProps = {
   primaryList: TBoardExItem[];
   primaryLoading?: boolean;
   fetchLessonList: (lessonId: number) => Promise<TBoardExItem[] | void>;
-  onPickExisting: (ex: TBoardExItem) => void;
+  onPickMany: (exList: TBoardExItem[]) => void;
   onCreated: (exId: number, lessonId: number) => void;
 };
 
@@ -72,7 +74,7 @@ export const BoardExercisePicker: FC<TProps> = ({
   primaryList,
   primaryLoading,
   fetchLessonList,
-  onPickExisting,
+  onPickMany,
   onCreated,
 }) => {
   const { profile } = useContext(AuthContext);
@@ -89,6 +91,9 @@ export const BoardExercisePicker: FC<TProps> = ({
   const [selectedLessonId, setSelectedLessonId] = useState(0);
   const [remoteList, setRemoteList] = useState<TBoardExItem[]>([]);
   const [remoteLoading, setRemoteLoading] = useState(false);
+  const [selectedById, setSelectedById] = useState<
+    Record<number, TBoardExItem>
+  >({});
   const { setLessonIdOverride } = useContext(EditorContext);
   // Own cabinet lessons only — do not pull every course lesson from the catalog.
   const { lessons, getLessons, lessonsListIslLoading } = useLessons(
@@ -101,6 +106,57 @@ export const BoardExercisePicker: FC<TProps> = ({
   const createLessonId = boardLessonId || selectedLessonId;
   /** Snapshot of exercise ids before create — editors often call onSuccess() without id. */
   const idsBeforeCreateRef = useRef<Set<number>>(new Set());
+
+  const selectedCount = useMemo(
+    () => Object.keys(selectedById).length,
+    [selectedById],
+  );
+
+  const clearSelection = useCallback(() => {
+    setSelectedById({});
+  }, []);
+
+  const toggleEx = useCallback(
+    (ex: TBoardExItem, resolveLessonId?: number) => {
+      const id = Number(ex.id) || 0;
+      if (!id) return;
+      setSelectedById((prev) => {
+        const next = { ...prev };
+        if (next[id]) {
+          delete next[id];
+          return next;
+        }
+        next[id] = {
+          ...ex,
+          lesson_id: ex.lesson_id || resolveLessonId || boardLessonId || 0,
+        };
+        return next;
+      });
+    },
+    [boardLessonId],
+  );
+
+  const setListSelection = useCallback(
+    (items: TBoardExItem[], select: boolean, resolveLessonId?: number) => {
+      setSelectedById((prev) => {
+        const next = { ...prev };
+        for (const ex of items) {
+          const id = Number(ex.id) || 0;
+          if (!id) continue;
+          if (select) {
+            next[id] = {
+              ...ex,
+              lesson_id: ex.lesson_id || resolveLessonId || boardLessonId || 0,
+            };
+          } else {
+            delete next[id];
+          }
+        }
+        return next;
+      });
+    },
+    [boardLessonId],
+  );
 
   const startCreate = useCallback(
     (lessonIdArg?: number) => {
@@ -123,6 +179,7 @@ export const BoardExercisePicker: FC<TProps> = ({
     setLessonQuery("");
     setSelectedLessonId(0);
     setRemoteList([]);
+    setSelectedById({});
     void getLessons();
   }, [boardLessonId, getLessons, isOpen]);
 
@@ -309,6 +366,13 @@ export const BoardExercisePicker: FC<TProps> = ({
     setRemoteList([]);
   }, []);
 
+  const handleAddSelected = useCallback(() => {
+    const list = Object.values(selectedById);
+    if (!list.length) return;
+    onPickMany(list);
+    onClose();
+  }, [onClose, onPickMany, selectedById]);
+
   const renderLessonCards = (
     mode: "pick-for-list" | "pick-for-create",
     source: TLesson[],
@@ -397,49 +461,83 @@ export const BoardExercisePicker: FC<TProps> = ({
     loadingList: boolean | undefined,
     emptyText: string,
     resolveLessonId?: number,
-  ) => (
-    <>
-      <Input
-        size="sm"
-        placeholder="Поиск задания по названию…"
-        value={query}
-        onValueChange={setQuery}
-      />
-      {loadingList ? (
-        <div className={styles.center}>
-          <Spinner size="sm" />
-        </div>
-      ) : items.length === 0 ? (
-        <p className={styles.hint}>{emptyText}</p>
-      ) : (
-        <ul className={styles.list}>
-          {items.map((ex) => (
-            <li key={ex.id}>
-              <button
-                type="button"
-                className={styles.row}
-                onClick={() => {
-                  onPickExisting({
-                    ...ex,
-                    lesson_id:
-                      ex.lesson_id || resolveLessonId || boardLessonId || 0,
-                  });
-                  onClose();
+  ) => {
+    const selectedInList = items.filter(
+      (ex) => selectedById[Number(ex.id) || 0],
+    );
+    const allSelected =
+      items.length > 0 && selectedInList.length === items.length;
+    const someSelected =
+      selectedInList.length > 0 && selectedInList.length < items.length;
+
+    return (
+      <>
+        <Input
+          size="sm"
+          placeholder="Поиск задания по названию…"
+          value={query}
+          onValueChange={setQuery}
+        />
+        {loadingList ? (
+          <div className={styles.center}>
+            <Spinner size="sm" />
+          </div>
+        ) : items.length === 0 ? (
+          <p className={styles.hint}>{emptyText}</p>
+        ) : (
+          <>
+            <div className={styles.selectAllRow}>
+              <Checkbox
+                size="sm"
+                isSelected={allSelected}
+                isIndeterminate={someSelected}
+                onValueChange={(checked) => {
+                  setListSelection(items, checked, resolveLessonId);
                 }}
               >
-                <span className={styles.rowTitle}>
-                  {ex.title || titleFromEx(ex)}
+                Выбрать все
+              </Checkbox>
+              {selectedInList.length > 0 ? (
+                <span className={styles.selectAllMeta}>
+                  {selectedInList.length} из {items.length}
                 </span>
-                <span className={styles.rowMeta}>
-                  {typeLabelFromEx(ex.type)}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
-  );
+              ) : null}
+            </div>
+            <ul className={styles.list}>
+              {items.map((ex) => {
+                const id = Number(ex.id) || 0;
+                const isChosen = !!selectedById[id];
+                return (
+                  <li key={ex.id}>
+                    <button
+                      type="button"
+                      className={`${styles.row} ${isChosen ? styles.rowSelected : ""}`}
+                      onClick={() => toggleEx(ex, resolveLessonId)}
+                    >
+                      <Checkbox
+                        size="sm"
+                        isSelected={isChosen}
+                        classNames={{
+                          base: "pointer-events-none shrink-0",
+                        }}
+                        aria-hidden
+                      />
+                      <span className={styles.rowTitle}>
+                        {ex.title || titleFromEx(ex)}
+                      </span>
+                      <span className={styles.rowMeta}>
+                        {typeLabelFromEx(ex.type)}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        )}
+      </>
+    );
+  };
 
   const renderBrowseTab = (sourceEmpty: string) =>
     selectedLessonId && selectedLesson ? (
@@ -506,6 +604,8 @@ export const BoardExercisePicker: FC<TProps> = ({
       </>
     );
 
+  const showSelectionFooter = tab !== "create";
+
   return (
     <>
       <Modal
@@ -565,7 +665,7 @@ export const BoardExercisePicker: FC<TProps> = ({
                       Новое интерактивное задание сохранится в текущий урок
                       (ответы общие с плеером).
                     </p>
-                    <Button color="primary" onPress={startCreate}>
+                    <Button color="primary" onPress={() => startCreate()}>
                       Выбрать шаблон
                     </Button>
                   </>
@@ -602,6 +702,31 @@ export const BoardExercisePicker: FC<TProps> = ({
               ? renderBrowseTab("Уроки 2EASY не найдены.")
               : null}
           </ModalBody>
+          {showSelectionFooter ? (
+            <ModalFooter className={styles.footer}>
+              <span className={styles.footerCount}>
+                Выбрано: {selectedCount}
+              </span>
+              <div className={styles.footerActions}>
+                <Button
+                  size="sm"
+                  variant="light"
+                  isDisabled={selectedCount === 0}
+                  onPress={clearSelection}
+                >
+                  Сбросить
+                </Button>
+                <Button
+                  size="sm"
+                  color="primary"
+                  isDisabled={selectedCount === 0}
+                  onPress={handleAddSelected}
+                >
+                  Добавить {selectedCount > 0 ? selectedCount : ""}
+                </Button>
+              </div>
+            </ModalFooter>
+          ) : null}
         </ModalContent>
       </Modal>
 

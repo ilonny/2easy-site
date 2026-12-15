@@ -122,7 +122,7 @@ export const ChooseTemplateModal: FC<TProps> = ({
                     <Card
                       shadow="none"
                       radius="sm"
-                      className="p-4 sm:p-5 flex items-center justify-center min-h-[150px] h-[min(38vh,200px)] sm:h-[200px] lg:h-[220px]"
+                      className="p-4 sm:p-5 flex flex-col items-center justify-center gap-3 min-h-[150px] h-[min(38vh,200px)] sm:h-[200px] lg:h-[220px]"
                       style={{
                         backgroundColor: "#e3e3e3",
                         cursor: "pointer",
@@ -134,11 +134,21 @@ export const ChooseTemplateModal: FC<TProps> = ({
                     >
                       <p
                         className="font-bold text-white uppercase text-base sm:text-lg lg:text-[20px]"
+                        style={{
+                          textShadow:
+                            "0 1px 2px rgba(0,0,0,0.75), 0 2px 12px rgba(0,0,0,0.55)",
+                        }}
                       >
                         <T k={template.titleKey} defaultText={template.titleDefault} />
                       </p>
                       {!!template.descriptionKey && (
-                        <p className="text-white text-center max-w-[300px]">
+                        <p
+                          className="text-white text-center max-w-[300px]"
+                          style={{
+                            textShadow:
+                              "0 1px 2px rgba(0,0,0,0.7), 0 2px 10px rgba(0,0,0,0.45)",
+                          }}
+                        >
                           <T
                             k={template.descriptionKey}
                             defaultText={template.descriptionDefault}

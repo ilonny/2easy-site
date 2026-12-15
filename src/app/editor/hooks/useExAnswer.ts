@@ -120,6 +120,8 @@ type SharedPoller = {
   observer: IntersectionObserver | null;
   targetEl: HTMLElement | null;
   gen: number;
+  /** Interrupt poll sleep so a just-visible exercise fetches immediately. */
+  wake: (() => void) | null;
 };
 
 const sharedPollers = new Map<string, SharedPoller>();
@@ -174,6 +176,10 @@ const minListenerInterval = (poller: SharedPoller) => {
 
 const ensurePollLoop = (poller: SharedPoller) => {
   const myGen = ++poller.gen;
+  let wakeResolve: (() => void) | null = null;
+  poller.wake = () => {
+    wakeResolve?.();
+  };
   const loop = async () => {
     while (!poller.cancelled && poller.gen === myGen) {
       if (isLessonBoardOpen()) {
@@ -199,7 +205,13 @@ const ensurePollLoop = (poller: SharedPoller) => {
         minListenerInterval(poller) || poller.intervalMs
       );
       poller.intervalMs = delay;
-      await sleep(delay);
+      await Promise.race([
+        sleep(delay),
+        new Promise<void>((resolve) => {
+          wakeResolve = resolve;
+        }),
+      ]);
+      wakeResolve = null;
     }
   };
   void loop();
@@ -235,8 +247,12 @@ const attachVisibility = (poller: SharedPoller) => {
   const observer = new IntersectionObserver(
     (entries) => {
       entries.forEach((entry) => {
+        const nextVisible = isLessonBoardOpen() || entry.isIntersecting;
+        const becameVisible = nextVisible && !poller.visible;
         // Board may open after the observer was attached.
-        poller.visible = isLessonBoardOpen() || entry.isIntersecting;
+        poller.visible = nextVisible;
+        // Don't wait for the full poll sleep — teacher replies must show ASAP.
+        if (becameVisible) poller.wake?.();
       });
     },
     {
@@ -313,6 +329,7 @@ const subscribeSharedPoller = (opts: {
       observer: null,
       targetEl: null,
       gen: 0,
+      wake: null,
     };
     sharedPollers.set(key, poller);
     attachVisibility(poller);

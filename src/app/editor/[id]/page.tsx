@@ -251,9 +251,13 @@ export default function EditorPage() {
   }, []);
 
   const onPressCreate = useCallback(
-    (sortIndexToShift?: number) => {
+    (sortIndexToShift?: number | null) => {
       if (checkSubscription()) {
-        setCurrentSortIndexToShift(sortIndexToShift);
+        // null/undefined = append after last (caller should pass last.sortIndex).
+        // Never keep a stale insert-between index from a previous "+" click.
+        setCurrentSortIndexToShift(
+          sortIndexToShift == null ? undefined : Number(sortIndexToShift),
+        );
         setChosenTemplate(null);
         setExCreateTemplateModal(true);
         setChosenExToEdit(null);
@@ -316,9 +320,12 @@ export default function EditorPage() {
     }
   }, [getExList, checkSubscription]);
 
+  /** Next free index when creating without currentSortIndexToShift. */
   const lastSortIndex = useMemo(() => {
-    return exList.length;
-  }, [exList.length]);
+    if (!exList.length) return 0;
+    const last = Number(exList[exList.length - 1]?.sortIndex);
+    return (Number.isFinite(last) ? last : exList.length - 1) + 1;
+  }, [exList]);
 
   const is2easy = lesson?.user_id === 1;
   const isAdmin =
@@ -511,7 +518,13 @@ export default function EditorPage() {
             <>
               <Card radius="none" shadow="none">
                 <CreateExButton
-                  onPress={() => onPressCreate(null)}
+                  onPress={() =>
+                    onPressCreate(
+                      exList.length
+                        ? Number(exList[exList.length - 1]?.sortIndex)
+                        : undefined,
+                    )
+                  }
                   onSuccessCreate={onSuccessCreate}
                   lesson_id={params.id}
                   currentSortIndexToShift={

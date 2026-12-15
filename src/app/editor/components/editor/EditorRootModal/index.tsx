@@ -18,6 +18,7 @@ import { MatchWordImage } from "../MatchWordImage";
 import { MatchWordColumn } from "../MatchWordColumn";
 import { TestEx } from "../TestEx";
 import { FreeInputFormEx } from "../FreeInputFormEx";
+import { VoiceRecordEx } from "../VoiceRecord";
 import { IntEx } from "../Int";
 import { FillGapsNew } from "../FillGapsNew";
 import { UnscrambleWords } from "../UnscrambleWords";
@@ -195,6 +196,8 @@ export const EditorRootModal: FC<TProps> = ({
         return TestEx;
       case "free-input-form":
         return FreeInputFormEx;
+      case "voice-record":
+        return VoiceRecordEx;
       case "int":
         return IntEx;
       case "FILL_GAPS_NEW":

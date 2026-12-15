@@ -46,6 +46,7 @@ import { MatchWordImageExView } from "../MatchWordImageExView";
 import { MatchWordColumnExView } from "../MatchWordColumnExView";
 import { TestExView } from "../TestExView";
 import { FreeInputFormExView } from "../FreeInputFormExView";
+import { VoiceRecordExView } from "../VoiceRecordExView";
 import PlusIcon from "@/assets/icons/plus_ex.svg";
 import CopyIcon from "@/assets/icons/copy.svg";
 import PasteIcon from "@/assets/icons/paste.svg";
@@ -82,6 +83,7 @@ const ANSWER_EX_TYPES = new Set([
   "match-word-column",
   "test",
   "free-input-form",
+  "voice-record",
   "mini_game",
 ]);
 
@@ -135,6 +137,7 @@ const VIEWS_WITH_ID: Record<string, ComponentType<any>> = {
   "match-word-column": MatchWordColumnExView,
   test: TestExView,
   "free-input-form": FreeInputFormExView,
+  "voice-record": VoiceRecordExView,
   int: IntExView,
 };
 

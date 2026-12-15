@@ -39,11 +39,24 @@
   overflow: auto;
 }
 
+.selectAllRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 2px 0;
+}
+
+.selectAllMeta {
+  font-size: 12px;
+  font-weight: 600;
+  color: #8a8a98;
+}
+
 .row {
   width: 100%;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
   padding: 10px 12px;
   border: 1px solid #ebeaf2;
@@ -58,7 +71,14 @@
   background: #faf9ff;
 }
 
+.rowSelected {
+  border-color: #cfc8f5;
+  background: #faf9ff;
+}
+
 .rowTitle {
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: 14px;
   font-weight: 600;
   color: #2f2f3a;
@@ -225,4 +245,25 @@
   font-size: 14px;
   font-weight: 700;
   color: #2f2f3a;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.footerCount {
+  font-size: 13px;
+  font-weight: 600;
+  color: #5a5a68;
+}
+
+.footerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
 }

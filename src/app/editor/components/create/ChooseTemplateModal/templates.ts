@@ -12,6 +12,7 @@ import MatchWordColumnBg from "@/assets/images/match_word_column_bg.png";
 import ImageBg from "@/assets/images/image_template_bg.png";
 import VideoBg from "@/assets/images/video_template_bg.png";
 import AudioBg from "@/assets/images/audio_template_bg.png";
+import VoiceRecordBg from "@/assets/images/voice_record_template_bg.png";
 import NoteBg from "@/assets/images/note_template_bg.png";
 import FillGapsBg from "@/assets/images/fill_gaps_template_bg.png";
 import UnscrambleWordsBg from "@/assets/images/unscramble_words_template_bg.png";
@@ -95,6 +96,14 @@ export const templates: TTemplate[] = [
     descriptionKey: "templates.audioDesc",
     descriptionDefault: "mp3, wav, m4a",
     bgImage: AudioBg,
+  },
+  {
+    type: "voice-record",
+    titleKey: "templates.voiceRecord",
+    titleDefault: "Запись аудио",
+    descriptionKey: "templates.voiceRecordDesc",
+    descriptionDefault: "Ученик и учитель записывают голосовые ответы",
+    bgImage: VoiceRecordBg,
   },
   {
     type: "note",

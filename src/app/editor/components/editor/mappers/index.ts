@@ -54,6 +54,10 @@ export const mapTypeToTitle = (type?: TTemplate["type"]) => {
       return i18n.t("templates.freeInput", {
         defaultValue: "Поле для ввода текста",
       });
+    case "voice-record":
+      return i18n.t("templates.voiceRecord", {
+        defaultValue: "Запись аудио",
+      });
     case "int":
       return i18n.t("templates.integrations", { defaultValue: "Интеграции" });
     case "FILL_GAPS_NEW":
