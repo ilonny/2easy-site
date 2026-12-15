@@ -11,6 +11,7 @@ import {
   useCatalogWorkspace,
   withWorkspacePath,
 } from "@/app/school/lib/catalogWorkspace";
+import { BELOW_SITE_HEADER_STICKY_TOP_CLASS } from "@/constants/uiLayers";
 
 type TProps = {
   isSkipCreateRealtion?: boolean;
@@ -117,15 +118,15 @@ export const StartLessonButton = (props: TProps) => {
           }
         }}
         className={[
-          // Desktop (default): same circle as pre-adaptive
+          // Sticky relative to the tall lesson/editor card (not a short banner parent).
           "z-10 float-right flex cursor-pointer items-center justify-center bg-brand-violet text-center font-medium text-white transition-opacity duration-250 hover:opacity-90",
-          "sticky top-[80px] mt-[-90px] h-[80px] w-[80px] rounded-full p-2.5",
+          `sticky ${BELOW_SITE_HEADER_STICKY_TOP_CLASS} mt-[-90px] h-[80px] w-[80px] rounded-full p-2.5`,
           "lg:top-[calc(var(--site-header-h)+40px)] lg:mt-0 lg:h-[90px] lg:w-[90px]",
           isHomeworkCheck
             ? "px-1 text-[13px] leading-[1.15] lg:text-[15px]"
             : "text-[18px] leading-[22px] lg:text-[22px]",
-          // Mobile adaptive only
-          "max-lg:float-none max-lg:mb-4 max-lg:mt-0 max-lg:h-12 max-lg:w-full max-lg:rounded-[14px] max-lg:px-4 max-lg:text-base max-lg:leading-tight max-lg:top-[calc(var(--site-header-h)+8px)]",
+          // Mobile: full-width bar under the (possibly unpinned) header
+          "max-lg:float-none max-lg:mb-4 max-lg:mt-0 max-lg:h-12 max-lg:w-full max-lg:rounded-[14px] max-lg:px-4 max-lg:text-base max-lg:leading-tight",
         ].join(" ")}
       >
         <p className="text-center">{label}</p>

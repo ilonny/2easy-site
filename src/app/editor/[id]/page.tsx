@@ -419,45 +419,39 @@ export default function EditorPage() {
                   !!lesson?.lesson_id_homework && isPersonalHomework
                 }
                 actions={
-                  <>
-                    {lesson?.lesson_id_homework &&
-                    lesson?.user_id === profile?.id ? (
-                      <StartLessonButton
-                        lesson={lesson}
-                        mode="homeworkCheck"
-                      />
-                    ) : (
-                      !lesson?.lesson_id_homework && (
-                        <StartLessonButton lesson={lesson} />
-                      )
-                    )}
-                    {!!lesson?.lesson_id_homework && (
-                      <Link
-                        href={withReturnTo(
-                          `/editor/${lesson.lesson_id_homework}`,
-                          returnTo,
-                        )}
-                        className="font-bold tracking-brand text-brand-violet"
+                  !!lesson?.lesson_id_homework ? (
+                    <Link
+                      href={withReturnTo(
+                        `/editor/${lesson.lesson_id_homework}`,
+                        returnTo,
+                      )}
+                      className="font-bold tracking-brand text-brand-violet"
+                    >
+                      <Button
+                        variant="bordered"
+                        color="primary"
+                        className="min-h-10 font-bold tracking-brand"
                       >
-                        <Button
-                          variant="bordered"
-                          color="primary"
-                          className="min-h-10 font-bold tracking-brand"
-                        >
-                          <T k="lessons.toLesson" defaultText="К уроку" />
-                        </Button>
-                      </Link>
-                    )}
-                  </>
+                        <T k="lessons.toLesson" defaultText="К уроку" />
+                      </Button>
+                    </Link>
+                  ) : undefined
                 }
               />
             </div>
           )}
-          {lesson && lesson.user_id !== profile?.id && !lesson.lesson_id_homework && (
-            <div className="mb-4 flex flex-wrap items-center gap-2">
+          {/* Sticky CTA must sit in the tall card, not inside the short banner. */}
+          {lesson?.user_id === profile?.id &&
+            (lesson?.lesson_id_homework ? (
+              <StartLessonButton lesson={lesson} mode="homeworkCheck" />
+            ) : (
               <StartLessonButton lesson={lesson} />
-            </div>
-          )}
+            ))}
+          {lesson &&
+            lesson.user_id !== profile?.id &&
+            !lesson.lesson_id_homework && (
+              <StartLessonButton lesson={lesson} />
+            )}
           <div
             className={`${styles["wrapper"]} relative pt-12 sm:pt-14 md:pt-[52px] lg:pt-0 common_info relative group`}
           >
