@@ -8,16 +8,23 @@ import {
   Select,
   SelectItem,
 } from "@nextui-org/react";
-import { FC, useCallback, useEffect, useState } from "react";
+import { FC, useCallback, useContext, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { TLesson } from "../../types";
 import { StudentList } from "@/app/student/components/StudentList";
 import { writeToLocalStorage } from "@/auth/utils";
+import { AuthContext } from "@/auth";
 import { T } from "@/i18n/T";
 import i18n from "@/i18n/config";
 import type { ReactNode } from "react";
 import { OVERLAY_ABOVE_HEADER_Z_CLASS } from "@/constants/uiLayers";
 import { toast } from "react-toastify";
 import { relationAttached } from "../../helpers/ensureTeacherLessonCopy";
+import {
+  ensureTeacherCourseCopy,
+  needsCourseCopy,
+} from "../../helpers/ensureTeacherCourseCopy";
+import { useCheckSubscription } from "@/app/subscription/helpers";
 import {
   studentListFetchParams,
   useCatalogWorkspace,
@@ -78,15 +85,37 @@ export const AttachLessonModalForm: FC<TProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const catalogWorkspace = useCatalogWorkspace();
   const workspaceFetch = studentListFetchParams(catalogWorkspace);
+  const { profile } = useContext(AuthContext);
+  const { checkSubscription, subscription } = useCheckSubscription();
+  const router = useRouter();
 
   const isFolder = (lesson as { type?: string })?.type === "folder";
 
   const onSubmit = useCallback(async () => {
     setIsLoading(true);
     try {
-      // Always start on the same lesson id (incl. 2easy catalog).
-      // Copying would desync teacher/student cabinets.
-      const startedLessonId = Number(lesson.id);
+      // Lessons: always attach the same lesson id (incl. 2easy catalog).
+      // Courses: catalog / foreign courses need a personal copy first.
+      let startedLessonId = Number(lesson.id);
+      if (
+        isCourses &&
+        !isFolder &&
+        needsCourseCopy(lesson, profile?.id)
+      ) {
+        if (
+          !checkSubscription() ||
+          subscription?.subscribe_type_id === 1
+        ) {
+          setIsVisible(false);
+          router.push("/subscription");
+          return;
+        }
+        startedLessonId = await ensureTeacherCourseCopy(
+          startedLessonId,
+          Number(profile?.id),
+          catalogWorkspace,
+        );
+      }
 
       if (!skipCreateRelation) {
         const allRes = await Promise.all(
@@ -174,7 +203,7 @@ export const AttachLessonModalForm: FC<TProps> = ({
     }
   }, [
     chosenIds,
-    lesson.id,
+    lesson,
     onSuccess,
     status,
     isCourses,
@@ -183,6 +212,12 @@ export const AttachLessonModalForm: FC<TProps> = ({
     skipCreateRelation,
     createLessonSession,
     workspaceFetch,
+    catalogWorkspace,
+    profile?.id,
+    checkSubscription,
+    subscription?.subscribe_type_id,
+    router,
+    setIsVisible,
   ]);
 
   const onClickStudent = useCallback(

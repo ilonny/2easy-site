@@ -812,7 +812,11 @@ export const LessonsList: FC<TProps> = ({
                   <T k="lessons.editCourse" />
                 </Button>
               )}
-              {currentCourse && currentCourse?.user_id === profile?.id && (
+              {currentCourse &&
+                (currentCourse?.user_id === profile?.id ||
+                  ((profile?.role_id === 1 || profile?.role_id === 2) &&
+                    Number(currentCourse?.user_id) > 0 &&
+                    Number(currentCourse?.user_id) !== Number(profile?.id))) && (
                 <Button
                   variant="light"
                   className={actionMenuBtn}
@@ -950,6 +954,7 @@ export const LessonsList: FC<TProps> = ({
             isCourses={true}
             onSuccess={() => {
               setCoursePageAttachLessonModal(false);
+              getCourses();
             }}
             lesson={currentCourse}
           />
@@ -1000,6 +1005,9 @@ export const LessonsList: FC<TProps> = ({
             isCourses={isCourses || (chosenLesson as any).type === "course"}
             onSuccess={() => {
               setAttachLessonModal(false);
+              if (isCourses || (chosenLesson as any).type === "course") {
+                getCourses();
+              }
             }}
             lesson={chosenLesson}
           />
