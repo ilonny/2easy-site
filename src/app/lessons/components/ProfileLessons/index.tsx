@@ -1210,7 +1210,6 @@ export const ProfileLessons = (props: TProps) => {
             }
             getCourses={() => getCourses(studentId ? Number(studentId) : undefined)}
             hideAttachButton={hideAttachButton}
-            hideContextMenu={tabIndex === "2easyCourses"}
             showChangeStatusButton={showChangeStatusButton}
             changeLessonStatus={
               currentCourse
