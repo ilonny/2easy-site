@@ -10,6 +10,8 @@ export type TVoiceRecordData = {
   subtitle: string;
   description: string;
   sortIndex?: number;
+  /** Hero image for the exercise (UI); persisted as `attachments` on save. */
+  images?: Array<Record<string, string>>;
   prompts: TVoiceRecordPrompt[];
 };
 

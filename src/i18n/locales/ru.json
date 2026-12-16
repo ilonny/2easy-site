@@ -842,7 +842,7 @@
     "findImageOnInternet": "Найти изображение\nв интернете",
     "addTask": "Добавить задание",
     "addMore": "+ Добавить еще",
-    "voicePrompt": "Фраза {{n}}",
+    "voicePrompt": "Вопрос {{n}}",
     "voiceStop": "Стоп",
     "voiceTapToRecord": "Нажмите, чтобы записать",
     "voiceMicDenied": "Нет доступа к микрофону",

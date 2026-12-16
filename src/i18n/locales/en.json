@@ -840,7 +840,7 @@
     "findImageOnInternet": "Find an image\non the internet",
     "addTask": "Add a task",
     "addMore": "+ Add more",
-    "voicePrompt": "Phrase {{n}}",
+    "voicePrompt": "Question {{n}}",
     "voiceStop": "Stop",
     "voiceTapToRecord": "Tap to record",
     "voiceMicDenied": "Microphone access denied",

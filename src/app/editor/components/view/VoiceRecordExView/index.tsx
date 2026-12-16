@@ -9,6 +9,8 @@ import {
   useRef,
   useState,
 } from "react";
+import Zoom from "react-medium-image-zoom";
+import "react-medium-image-zoom/dist/styles.css";
 import { AuthContext } from "@/auth";
 import { useExAnswer } from "@/app/editor/hooks/useExAnswer";
 import { useEditorLessonId } from "@/app/editor/hooks/useEditorLessonId";
@@ -262,6 +264,7 @@ export const VoiceRecordExView: FC<TProps> = ({
   );
 
   const teacherNeedsStudent = isTeacher && !activeStudentId && !isPreview;
+  const image = data?.images?.[0];
 
   return (
     <div className="exercise-view-shell max-w-[886px]">
@@ -276,6 +279,18 @@ export const VoiceRecordExView: FC<TProps> = ({
           <p className="exercise-view-desc">{data.description}</p>
         )}
       </div>
+
+      {!!image?.dataURL && (
+        <div className="w-full max-w-full min-w-0 mb-4 sm:mb-6">
+          <Zoom>
+            <img
+              src={image.dataURL}
+              alt=""
+              className="block max-w-full h-auto max-h-[min(50vh,400px)] object-contain mx-auto"
+            />
+          </Zoom>
+        </div>
+      )}
 
       {teacherNeedsStudent && (
         <p className="text-sm text-center text-[#9B93B5] mb-4 px-2">

@@ -73,6 +73,17 @@
   padding: 0 8px !important;
 }
 
+/* Font-size control is a short number — widen so it's easy to hit. */
+.toolbar :global(.rdw-fontsize-wrapper .rdw-dropdown-wrapper) {
+  min-width: 64px !important;
+  padding: 0 12px !important;
+}
+
+.toolbar :global(.rdw-fontsize-wrapper .rdw-dropdown-selectedtext) {
+  min-width: 44px !important;
+  justify-content: center !important;
+}
+
 .toolbar :global(.rdw-option-wrapper:hover),
 .toolbar :global(.rdw-dropdown-wrapper:hover) {
   background: #eeebff !important;

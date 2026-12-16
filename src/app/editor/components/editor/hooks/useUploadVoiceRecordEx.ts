@@ -2,6 +2,11 @@ import { checkResponse } from "@/api";
 import { useEditorLessonId } from "@/app/editor/hooks/useEditorLessonId";
 import { EditorContext } from "@/app/editor/context";
 import { postExerciseCreate } from "@/app/editor/helpers/postExerciseCreate";
+import {
+  filterImagesToUpload,
+  persistExerciseAttachments,
+} from "@/app/editor/helpers";
+import { useUploadImage } from "@/hooks/useUploadImage";
 import { useCallback, useContext, useState } from "react";
 import {
   TVoiceRecordData,
@@ -17,16 +22,34 @@ export const useUploadVoiceRecordEx = (
   const [isLoading, setIsLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [createdId, setCreatedId] = useState(0);
+  const { uploadImages } = useUploadImage();
 
   const saveVoiceRecordEx = useCallback(
     async (data: TVoiceRecordData) => {
       setIsLoading(true);
       setCreatedId(0);
+
+      const imagesToUpload =
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        ((data?.images as any[]) || []).filter(filterImagesToUpload) || [];
+      const savedAttachments = imagesToUpload.length
+        ? await uploadImages(
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            imagesToUpload.map((i: any) => ({ ...i })),
+          )
+        : undefined;
+      const exAttachments = persistExerciseAttachments(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        data?.images as any[],
+        savedAttachments,
+      );
+
       const exData = {
         title: data.title,
         titleColor: data.titleColor,
         subtitle: data.subtitle,
         description: data.description,
+        attachments: exAttachments,
         prompts: (data.prompts || []).map((p) => ({
           id: p.id,
           text: p.text || "",
@@ -64,6 +87,7 @@ export const useUploadVoiceRecordEx = (
       currentSortIndexToShift,
       lastSortIndex,
       lessonId,
+      uploadImages,
     ],
   );
 

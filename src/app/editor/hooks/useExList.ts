@@ -9,11 +9,14 @@ import {
 
 const mapImageExData = (data: string) => {
   const parsedData = data ? JSON.parse(data) : {};
-  if (parsedData?.attachments) {
-    parsedData.images = parsedData.attachments?.map((a) => {
+  const source = parsedData?.attachments || parsedData?.images;
+  if (Array.isArray(source)) {
+    parsedData.images = source.map((a: { path?: string; dataURL?: string }) => {
+      const path = a?.path || a?.dataURL;
       return {
         ...a,
-        dataURL: getImageUrl(a.path),
+        path: a?.path || path,
+        dataURL: path ? getImageUrl(path) : a?.dataURL,
       };
     });
   }
