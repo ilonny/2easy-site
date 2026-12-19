@@ -6,12 +6,14 @@ import { FC } from "react";
 import { TImageExData } from "../../editor/ImageEx/types";
 import ArrowIcon from "@/assets/icons/slick_arrow.svg";
 import Image from "next/image";
-import Zoom from "react-medium-image-zoom";
 import "react-medium-image-zoom/dist/styles.css";
+import { ImageDrawSlide } from "../ImageDraw/ImageDrawSlide";
 
 type TProps = {
-  data: TImageExData;
+  data: TImageExData & { id?: number };
   isPreview?: boolean;
+  activeStudentId?: number;
+  disableDraw?: boolean;
 };
 
 const settings = {
@@ -41,7 +43,15 @@ const settings = {
 const imgClass =
   "block w-full max-w-full h-auto max-h-[min(70vh,560px)] object-contain mx-auto";
 
-export const ImageExView: FC<TProps> = ({ data, isPreview: _isPreview = false }) => {
+export const ImageExView: FC<TProps> = ({
+  data,
+  isPreview = false,
+  activeStudentId,
+  disableDraw = false,
+}) => {
+  const exId = Number(data?.id || 0);
+  const hideDraw = disableDraw || isPreview || !exId;
+
   return (
     <div className="exercise-view-shell max-w-[866px] py-4 sm:py-6 md:py-7 lg:py-8">
       <div className="exercise-view-head max-w-full">
@@ -70,13 +80,14 @@ export const ImageExView: FC<TProps> = ({ data, isPreview: _isPreview = false })
         )}
         {data?.images?.length === 1 && data?.viewType === "carousel" && (
           <div className="w-full max-w-[810px] mx-auto min-w-0">
-            <Zoom>
-              <img
-                src={data?.images[0].dataURL}
-                alt=""
-                className={imgClass}
-              />
-            </Zoom>
+            <ImageDrawSlide
+              src={data?.images[0].dataURL}
+              imgClass={imgClass}
+              imageIndex={0}
+              exId={exId}
+              activeStudentId={activeStudentId}
+              disableDraw={hideDraw}
+            />
             {data?.images[0]?.text && (
               <p className="mt-3 text-center font-bold text-base sm:text-lg px-1 break-words">
                 {data?.images[0].text}
@@ -88,16 +99,17 @@ export const ImageExView: FC<TProps> = ({ data, isPreview: _isPreview = false })
           <>
             <div className="slider-container w-full max-w-[810px] mx-auto min-w-0 px-0 sm:px-1">
               <Slider {...settings}>
-                {data?.images?.map((image) => {
+                {data?.images?.map((image, index) => {
                   return (
                     <div key={image.dataURL} className="w-full min-w-0 px-1 box-border">
-                      <Zoom>
-                        <img
-                          src={image.dataURL}
-                          alt=""
-                          className={imgClass}
-                        />
-                      </Zoom>
+                      <ImageDrawSlide
+                        src={image.dataURL}
+                        imgClass={imgClass}
+                        imageIndex={index}
+                        exId={exId}
+                        activeStudentId={activeStudentId}
+                        disableDraw={hideDraw}
+                      />
                       {image?.text && (
                         <p className="mt-3 text-center font-bold text-base sm:text-lg px-1 break-words">
                           {image.text}
@@ -113,20 +125,21 @@ export const ImageExView: FC<TProps> = ({ data, isPreview: _isPreview = false })
         )}
         {!!data?.images?.length && data?.viewType === "2-col" && (
           <div className="flex flex-wrap justify-center gap-y-4 gap-x-2 sm:gap-4 w-full min-w-0">
-            {data?.images?.map((image) => {
+            {data?.images?.map((image, index) => {
               return (
                 <div
                   key={image.dataURL}
                   className="w-full sm:w-[calc(50%-0.5rem)] max-w-full p-2 sm:p-4 box-border min-w-0"
                 >
                   <div className="w-full overflow-hidden rounded-lg bg-neutral-50">
-                    <Zoom>
-                      <img
-                        src={image.dataURL}
-                        alt=""
-                        className={imgClass}
-                      />
-                    </Zoom>
+                    <ImageDrawSlide
+                      src={image.dataURL}
+                      imgClass={imgClass}
+                      imageIndex={index}
+                      exId={exId}
+                      activeStudentId={activeStudentId}
+                      disableDraw={hideDraw}
+                    />
                   </div>
                   {image?.text && (
                     <p className="mt-2 text-center font-bold text-base sm:text-lg px-1 break-words">
@@ -140,20 +153,21 @@ export const ImageExView: FC<TProps> = ({ data, isPreview: _isPreview = false })
         )}
         {!!data?.images?.length && data?.viewType === "3-col" && (
           <div className="flex flex-wrap justify-center gap-y-4 gap-x-1 sm:gap-2 w-full min-w-0">
-            {data?.images?.map((image) => {
+            {data?.images?.map((image, index) => {
               return (
                 <div
                   key={image.dataURL}
                   className="w-full sm:w-1/2 lg:w-1/3 max-w-full p-1 sm:p-3 box-border min-w-0"
                 >
                   <div className="w-full overflow-hidden rounded-lg bg-neutral-50">
-                    <Zoom>
-                      <img
-                        src={image.dataURL}
-                        alt=""
-                        className={imgClass}
-                      />
-                    </Zoom>
+                    <ImageDrawSlide
+                      src={image.dataURL}
+                      imgClass={imgClass}
+                      imageIndex={index}
+                      exId={exId}
+                      activeStudentId={activeStudentId}
+                      disableDraw={hideDraw}
+                    />
                   </div>
                   {image?.text && (
                     <p className="mt-2 text-center font-bold text-sm sm:text-base px-0.5 break-words">

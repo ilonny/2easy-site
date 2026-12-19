@@ -3,8 +3,7 @@ import "slick-carousel/slick/slick.css";
 import "slick-carousel/slick/slick-theme.css";
 import { FC, memo } from "react";
 import { TIntData } from "../../editor/Int/types";
-import Zoom from "react-medium-image-zoom";
-import "react-medium-image-zoom/dist/styles.css";
+import { ExerciseAttachedImages } from "../ImageDraw/ExerciseBgImage";
 
 type TProps = {
   data: TIntData;
@@ -34,13 +33,11 @@ const IntExViewComp: FC<TProps> = ({ data, isPreview = false }) => {
         )}
       </div>
       {!!image && (
-        <Zoom>
-          <img
-            src={image.dataURL}
-            className="max-h-[220px] sm:max-h-[300px] md:max-h-[360px] lg:max-h-[400px] w-auto mx-auto object-contain"
-            alt=""
-          />
-        </Zoom>
+        <ExerciseAttachedImages
+          images={(data as { images?: Array<{ dataURL?: string }> })?.images}
+          exId={Number((data as { id?: number })?.id || 0)}
+          imgClass="max-h-[220px] sm:max-h-[300px] md:max-h-[360px] lg:max-h-[400px] w-auto mx-auto object-contain"
+        />
       )}
       <div className={`py-4 sm:py-6 md:py-7 lg:py-8 w-full max-w-[886px] mx-auto`}>
         <div className="flex flex-col gap-4 sm:gap-6 md:gap-8 lg:gap-10 mx-auto w-full min-w-0">

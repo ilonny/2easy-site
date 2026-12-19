@@ -3,8 +3,11 @@
 import { FC, useContext, useEffect } from "react";
 import { Card, Checkbox } from "@nextui-org/react";
 import { TTextStickerData } from "../../editor/TextSticker/types";
-import Zoom from "react-medium-image-zoom";
-import "react-medium-image-zoom/dist/styles.css";
+import {
+  ExerciseAttachedImages,
+  ExerciseBgImage,
+  IMAGE_DRAW_EDITOR_OFFSET,
+} from "../ImageDraw/ExerciseBgImage";
 import { useExAnswer } from "@/app/editor/hooks/useExAnswer";
 import { useEditorLessonId } from "@/app/editor/hooks/useEditorLessonId";
 import { AuthContext } from "@/auth";
@@ -78,13 +81,10 @@ export const TextChecklistExView: FC<TProps> = ({
       </div>
       {!!image && (
         <div className="w-full max-w-full min-w-0">
-          <Zoom>
-            <img
-              src={image.dataURL}
-              alt=""
-              className="block max-w-full h-auto max-h-[min(50vh,400px)] object-contain mx-auto"
-            />
-          </Zoom>
+          <ExerciseAttachedImages
+            images={(data as { images?: Array<{ dataURL?: string }> })?.images}
+            exId={Number((data as { id?: number })?.id || 0)}
+          />
         </div>
       )}
       <div className={`py-4 sm:py-6 md:py-7 lg:py-8 w-full max-w-[886px] mx-auto`}>
@@ -135,10 +135,11 @@ export const TextChecklistExView: FC<TProps> = ({
             <div className="w-full md:flex-1 md:basis-1/2 min-w-0">
               <Card className={`w-full h-full min-w-0`}>
                 {!!editorImage && (
-                  <img
+                  <ExerciseBgImage
                     src={editorImage.dataURL}
-                    alt=""
-                    className="mx-auto w-full max-w-full h-auto object-contain"
+                    exId={Number(data?.id || 0)}
+                    imageIndex={IMAGE_DRAW_EDITOR_OFFSET}
+                    imgClass="mx-auto w-full max-w-full h-auto object-contain"
                   />
                 )}
               </Card>

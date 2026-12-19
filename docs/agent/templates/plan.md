@@ -23,10 +23,11 @@ End-to-end checks for the **whole** feature (used by `/accept`):
 - [ ] 
 - [ ] Non-regressions: 
 
-## Next sessions
+## Next
 
-- `/implement <wsid>` (parallel if paths do not overlap)
-- `/review`
+- Wait for user approval of this plan
+- Then continue in the same Agent chat: `/implement <wsid>` (parallel if paths do not overlap)
+- `/feature-review`
 - `/test-automated` + `/test-manual`
+- Stop on blockers
 - `/accept`
-

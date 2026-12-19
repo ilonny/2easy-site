@@ -15,8 +15,7 @@ import { Card, Chip } from "@nextui-org/react";
 import Draggable from "react-draggable";
 import { AuthContext } from "@/auth";
 import { TMatchWordColumnData } from "../../editor/MatchWordColumn/types";
-import Zoom from "react-medium-image-zoom";
-import "react-medium-image-zoom/dist/styles.css";
+import { ExerciseBgImage } from "../ImageDraw/ExerciseBgImage";
 import { useEditorLessonId } from "@/app/editor/hooks/useEditorLessonId";
 import { useExAnswer } from "@/app/editor/hooks/useExAnswer";
 import { T } from "@/i18n/T";
@@ -379,13 +378,11 @@ export const MatchWordColumnExView: FC<TProps> = ({
       <div className="h-10" />
       {!!image && (
         <div className="w-full max-w-full min-w-0">
-          <Zoom>
-            <img
-              src={image.dataURL}
-              alt=""
-              className="block max-w-full h-auto max-h-[min(50vh,400px)] object-contain mx-auto"
-            />
-          </Zoom>
+          <ExerciseBgImage
+            src={image.dataURL}
+            exId={Number((data as { id?: number })?.id || 0)}
+            disableDraw
+          />
         </div>
       )}
       <div

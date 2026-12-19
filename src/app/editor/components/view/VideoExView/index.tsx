@@ -3,8 +3,7 @@ import "slick-carousel/slick/slick.css";
 import "slick-carousel/slick/slick-theme.css";
 import { FC, memo, useEffect, useMemo, useState } from "react";
 import { TVideoData, TVideoItem } from "../../editor/Video/types";
-import Zoom from "react-medium-image-zoom";
-import "react-medium-image-zoom/dist/styles.css";
+import { ExerciseAttachedImages } from "../ImageDraw/ExerciseBgImage";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { getImageUrl } from "@/app/editor/helpers";
 import { getImageNameFromPath } from "../../editor/mappers";
@@ -116,13 +115,10 @@ const VideoExViewComp: FC<TProps> = ({ data, isPreview, mediaSync }) => {
       </div>
       {!!image && (
         <div className="w-full max-w-full min-w-0">
-          <Zoom>
-            <img
-              src={image.dataURL}
-              alt=""
-              className="block max-w-full h-auto max-h-[min(50vh,400px)] object-contain mx-auto"
-            />
-          </Zoom>
+          <ExerciseAttachedImages
+            images={(data as { images?: Array<{ dataURL?: string }> })?.images}
+            exId={Number((data as { id?: number })?.id || 0)}
+          />
         </div>
       )}
       <div

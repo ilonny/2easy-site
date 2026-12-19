@@ -13,8 +13,7 @@ import { TField, TFillGapsSelectData } from "../../editor/FillGapsSelect/types";
 import { Card, Select, SelectItem } from "@nextui-org/react";
 import styles from "./styles.module.css";
 import { AuthContext } from "@/auth";
-import Zoom from "react-medium-image-zoom";
-import "react-medium-image-zoom/dist/styles.css";
+import { ExerciseAttachedImages } from "../ImageDraw/ExerciseBgImage";
 import { useExAnswer } from "@/app/editor/hooks/useExAnswer";
 import { useEditorLessonId } from "@/app/editor/hooks/useEditorLessonId";
 import {
@@ -332,13 +331,10 @@ export const FillGapsSelectExView: FC<TProps> = ({
       </div>
       {!!image && (
         <div className="w-full max-w-full min-w-0">
-          <Zoom>
-            <img
-              src={image.dataURL}
-              alt=""
-              className="block max-w-full h-auto max-h-[min(50vh,400px)] object-contain mx-auto"
-            />
-          </Zoom>
+          <ExerciseAttachedImages
+            images={(data as { images?: Array<{ dataURL?: string }> })?.images}
+            exId={Number((data as { id?: number })?.id || 0)}
+          />
         </div>
       )}
       <div className={`py-4 sm:py-6 md:py-7 lg:py-8 w-full max-w-[886px] mx-auto`}>

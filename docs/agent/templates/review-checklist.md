@@ -22,4 +22,5 @@
 ## Next
 
 - `/test-automated`, `/test-manual`, then `/accept`
+- If blockers: stop the pipeline and wait for the user
 

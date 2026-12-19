@@ -67,6 +67,7 @@ import { useRedirectIfLessonLockedOnTrial, useTeacherPlan } from "@/app/subscrip
 import { schoolHomePath } from "@/app/school/lib/schoolTab";
 import { LessonModeBanner } from "@/app/lessons/components/LessonModeBanner";
 import { useLessonMediaSync } from "@/app/lessons/mediaSync/useLessonMediaSync";
+import { ImageDrawSessionProvider } from "@/app/editor/components/view/ImageDraw/sessionContext";
 import { useLessonTimer } from "@/app/lessons/mediaSync/useLessonTimer";
 
 const ParticipantsIcon = () => (
@@ -111,10 +112,14 @@ export default function LessonPage() {
   const isStudent = profile?.isStudent;
   const lessonSyncEnabled =
     !authIsLoading && !!lessonIdNum && (!!isTeacher || !!isStudent);
+  const [lessonSessionId, setLessonSessionId] = useState<number | undefined>(
+    () => Number(searchParams?.get("session_id") || 0) || undefined,
+  );
   useLessonMediaSync({
     lessonId: lessonIdNum || 0,
     enabled: lessonSyncEnabled,
     role: isTeacher ? "teacher" : isStudent ? "student" : null,
+    sessionId: lessonSessionId || 0,
   });
   const lessonTimer = useLessonTimer({
     enabled: lessonSyncEnabled,
@@ -130,9 +135,6 @@ export default function LessonPage() {
   const [tutorialStep, setTutorialStep] = useState(1);
   const [students, setStudents] = useState<TLessonParticipant[]>([]);
   const [activeStudentId, setActiveStudentId] = useState(lockedStudentId);
-  const [lessonSessionId, setLessonSessionId] = useState<number | undefined>(
-    () => Number(searchParams?.get("session_id") || 0) || undefined,
-  );
   const [lessonSessionRoster, setLessonSessionRoster] = useState<number[]>([]);
   const lastStudentFocusUpdatedAtRef = useRef<number | null>(null);
 
@@ -722,6 +724,11 @@ export default function LessonPage() {
                   </div>
                 )}
               <div>
+                <ImageDrawSessionProvider
+                  sessionId={lessonSessionId || 0}
+                  isHomework={!!lesson?.lesson_id_homework}
+                  activeStudentId={Number(activeStudentId || 0)}
+                >
                 <ExList
                   list={exList}
                   isView
@@ -738,6 +745,7 @@ export default function LessonPage() {
                   changeSortIndex={VIEW_ASYNC_NOOP}
                   onChangeIsVisible={VIEW_NOOP}
                 />
+                </ImageDrawSessionProvider>
               </div>
               {((isStudent && profile?.studentId) ||
                 (isTeacher && !!students?.length)) && (

@@ -873,6 +873,7 @@ export const BoardExerciseOverlay: FC<TProps> = ({
                         activeStudentId={activeStudentId}
                         isView
                         isPresentationMode={false}
+                        disableDraw
                       />
                     </EditorLessonIdProvider>
                   ) : ex ? (

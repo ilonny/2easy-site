@@ -12,16 +12,18 @@ export function useLessonMediaSync({
   lessonId,
   enabled,
   role,
+  sessionId = 0,
 }: {
   lessonId: number;
   enabled: boolean;
   role: TRole | null;
+  sessionId?: number;
 }) {
   useEffect(() => {
     if (!enabled || !lessonId || !role) return;
-    lessonMediaSyncClient.connect(lessonId, role);
+    lessonMediaSyncClient.connect(lessonId, role, sessionId);
     return () => lessonMediaSyncClient.disconnect();
-  }, [enabled, lessonId, role]);
+  }, [enabled, lessonId, role, sessionId]);
 
   // Restore timer (and student media) from HTTP so page reload keeps
   // teacher-controlled timer state even before / without WS catch-up.

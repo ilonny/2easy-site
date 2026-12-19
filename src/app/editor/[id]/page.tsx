@@ -32,6 +32,7 @@ import { TTemplate } from "../components/create/ChooseTemplateModal/templates";
 import { EditorRootModal } from "../components/editor/EditorRootModal";
 import { useExList } from "../hooks/useExList";
 import { ExList } from "../components/view/ExList";
+import { ImageDrawSessionProvider } from "../components/view/ImageDraw/sessionContext";
 import { checkResponse, fetchGet, fetchPostJson } from "@/api";
 import Zoom from "react-medium-image-zoom";
 import "react-medium-image-zoom/dist/styles.css";
@@ -501,6 +502,11 @@ export default function EditorPage() {
           </div>
 
           <div className="h-4 md:h-6 lg:h-8"></div>
+          <ImageDrawSessionProvider
+            sessionId={0}
+            isHomework={!!lesson?.lesson_id_homework}
+            activeStudentId={contextStudentId}
+          >
           <ExList
             list={exList}
             onPressEdit={onPressEditEx}
@@ -511,7 +517,10 @@ export default function EditorPage() {
             onSuccessCreate={onSuccessCreate}
             is2easy={is2easy}
             isAdmin={isAdmin}
+            activeStudentId={contextStudentId}
+            isView={!!lesson?.lesson_id_homework}
           />
+          </ImageDrawSessionProvider>
           <div className="h-6 md:h-8 lg:h-10" />
           <div className="h-6 md:h-8 lg:h-10" />
           {showCreateExBtn ? (

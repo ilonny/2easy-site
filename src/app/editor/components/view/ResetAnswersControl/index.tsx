@@ -20,6 +20,7 @@ type TProps = {
   lessonId?: number;
   exerciseTitle: string;
   studentId: number;
+  sessionId?: number;
   onSuccess?: () => void;
 };
 
@@ -28,6 +29,7 @@ export const ResetAnswersControl: FC<TProps> = ({
   lessonId: lessonIdProp,
   exerciseTitle,
   studentId,
+  sessionId = 0,
   onSuccess,
 }) => {
   const paramsId = useEditorLessonId();
@@ -48,6 +50,7 @@ export const ResetAnswersControl: FC<TProps> = ({
           lesson_id: Number(lesson_id),
           ex_id: exId,
           student_id: studentId,
+          ...(sessionId ? { session_id: sessionId } : {}),
         },
       });
       const data = await res.json();
@@ -65,7 +68,7 @@ export const ResetAnswersControl: FC<TProps> = ({
     } finally {
       setIsLoading(false);
     }
-  }, [lesson_id, exId, studentId, onSuccess]);
+  }, [lesson_id, exId, studentId, sessionId, onSuccess]);
 
   return (
     <>

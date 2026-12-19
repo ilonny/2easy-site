@@ -64,6 +64,7 @@ import { ResetAnswersControl } from "../ResetAnswersControl";
 import { T } from "@/i18n/T";
 import i18n from "@/i18n/config";
 import { usePathname } from "next/navigation";
+import { useImageDrawSession } from "../ImageDraw/sessionContext";
 import {
   EX_ANSWERS_RESET_EVENT,
   TExAnswersResetDetail,
@@ -85,6 +86,7 @@ const ANSWER_EX_TYPES = new Set([
   "free-input-form",
   "voice-record",
   "mini_game",
+  "image",
 ]);
 
 const getExerciseTitle = (data: any) => {
@@ -113,7 +115,6 @@ type TProps = {
 };
 
 const VIEWS_WITHOUT_ID: Record<string, ComponentType<any>> = {
-  image: ImageExView,
   "text-default": TextDefaultExView,
   "text-2-col": Text2ColExView,
   "text-sticker": TextStickerExView,
@@ -138,6 +139,7 @@ const VIEWS_WITH_ID: Record<string, ComponentType<any>> = {
   test: TestExView,
   "free-input-form": FreeInputFormExView,
   "voice-record": VoiceRecordExView,
+  image: ImageExView,
   int: IntExView,
 };
 
@@ -150,6 +152,7 @@ type TExViewerProps = {
   isPresentationMode?: boolean;
   onChangeIsVisible?: () => void;
   mediaSync?: TLessonMediaSyncTarget | null;
+  disableDraw?: boolean;
 };
 
 export const ExViewer: FC<TExViewerProps> = ({
@@ -158,19 +161,29 @@ export const ExViewer: FC<TExViewerProps> = ({
   data,
   onChangeIsVisible,
   mediaSync,
+  disableDraw,
   ...rest
 }) => {
   const dataWithId = useMemo(() => ({ ...data, id }), [data, id]);
   const PlainView = VIEWS_WITHOUT_ID[type];
   if (PlainView) {
     if ((type === "audio" || type === "video") && mediaSync) {
-      return <PlainView {...rest} data={data} mediaSync={mediaSync} />;
+      return <PlainView {...rest} data={dataWithId} mediaSync={mediaSync} />;
     }
-    return <PlainView {...rest} data={data} />;
+    return <PlainView {...rest} data={dataWithId} />;
   }
   const View = VIEWS_WITH_ID[type];
   if (!View) {
     return null;
+  }
+  if (type === "image") {
+    return (
+      <View
+        {...rest}
+        data={dataWithId}
+        disableDraw={disableDraw}
+      />
+    );
   }
   return type === "note" ? (
     <View {...rest} data={dataWithId} onChangeIsVisible={onChangeIsVisible} />
@@ -196,6 +209,7 @@ export const ExerciseComponentPreview: FC<{
           activeStudentId={0}
           isView
           isPresentationMode={false}
+          disableDraw
         />
       </div>
     </div>
@@ -246,6 +260,7 @@ const ExListItem: FC<TExListItemProps> = ({
   const isLessonMode = pathname?.startsWith("/lessons/");
   const isTeacher = profile?.role_id === 2 || profile?.role_id === 1;
   const isStudent = !!profile?.isStudent || !!profile?.studentId;
+  const { sessionId, isHomework } = useImageDrawSession();
   const resetTargetStudentId = isStudent
     ? profile?.studentId
     : activeStudentId;
@@ -394,6 +409,7 @@ const ExListItem: FC<TExListItemProps> = ({
             lessonId={ex.lesson_id}
             exerciseTitle={getExerciseTitle(ex.data)}
             studentId={Number(resetTargetStudentId)}
+            sessionId={!isHomework ? sessionId : 0}
           />
         )}
         {!isView && (

@@ -5,8 +5,15 @@ import { FC } from "react";
 
 import { Card } from "@nextui-org/react";
 import { TText2ColData } from "../../editor/Text2Col/types";
-import Zoom from "react-medium-image-zoom";
-import "react-medium-image-zoom/dist/styles.css";
+import {
+  ExerciseAttachedImages,
+  ExerciseBgImage,
+  IMAGE_DRAW_EDITOR_OFFSET,
+  IMAGE_DRAW_HTML_OFFSET,
+  IMAGE_DRAW_HTML_SECOND_OFFSET,
+  IMAGE_DRAW_SECOND_EDITOR_OFFSET,
+} from "../ImageDraw/ExerciseBgImage";
+import { HtmlDrawableContent } from "../ImageDraw/HtmlDrawableContent";
 
 type TProps = {
   data: TText2ColData;
@@ -35,13 +42,11 @@ export const Text2ColExView: FC<TProps> = ({ data, isPreview: _isPreview = false
       </div>
       {!!image && (
         <div className="mt-4 w-full max-w-full min-w-0">
-          <Zoom>
-            <img
-              src={image.dataURL}
-              alt=""
-              className="block w-full max-w-full h-auto max-h-[min(50vh,400px)] object-contain mx-auto"
-            />
-          </Zoom>
+          <ExerciseAttachedImages
+            images={(data as { images?: Array<{ dataURL?: string }> })?.images}
+            exId={Number((data as { id?: number })?.id || 0)}
+            imgClass="block w-full max-w-full h-auto max-h-[min(50vh,400px)] object-contain mx-auto"
+          />
         </div>
       )}
       <div className="mt-6 sm:mt-8 w-full max-w-full min-w-0">
@@ -55,15 +60,18 @@ export const Text2ColExView: FC<TProps> = ({ data, isPreview: _isPreview = false
               }}
             >
               {!!editorImage && (
-                <img
+                <ExerciseBgImage
                   src={editorImage.dataURL}
-                  alt=""
-                  className="mb-4 w-full max-w-full h-auto object-contain rounded-md"
+                  exId={Number((data as { id?: number })?.id || 0)}
+                  imageIndex={IMAGE_DRAW_EDITOR_OFFSET}
+                  imgClass="mb-4 w-full max-w-full h-auto object-contain rounded-md"
                 />
               )}
-              <div
-                dangerouslySetInnerHTML={{ __html: data?.content }}
+              <HtmlDrawableContent
+                html={data?.content}
                 className="editorClassName break-words [overflow-wrap:anywhere]"
+                exId={Number((data as { id?: number })?.id || 0)}
+                indexOffset={IMAGE_DRAW_HTML_OFFSET}
               />
             </Card>
           </div>
@@ -76,15 +84,18 @@ export const Text2ColExView: FC<TProps> = ({ data, isPreview: _isPreview = false
               }}
             >
               {!!secondEditorImage && (
-                <img
+                <ExerciseBgImage
                   src={secondEditorImage.dataURL}
-                  alt=""
-                  className="mb-4 w-full max-w-full h-auto object-contain rounded-md"
+                  exId={Number((data as { id?: number })?.id || 0)}
+                  imageIndex={IMAGE_DRAW_SECOND_EDITOR_OFFSET}
+                  imgClass="mb-4 w-full max-w-full h-auto object-contain rounded-md"
                 />
               )}
-              <div
-                dangerouslySetInnerHTML={{ __html: data?.secondContent }}
+              <HtmlDrawableContent
+                html={data?.secondContent}
                 className="editorClassName break-words [overflow-wrap:anywhere]"
+                exId={Number((data as { id?: number })?.id || 0)}
+                indexOffset={IMAGE_DRAW_HTML_SECOND_OFFSET}
               />
             </Card>
           </div>

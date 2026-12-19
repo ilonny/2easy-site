@@ -9,8 +9,8 @@ import {
   useRef,
   useState,
 } from "react";
-import Zoom from "react-medium-image-zoom";
-import "react-medium-image-zoom/dist/styles.css";
+import { ExerciseAttachedImages } from "../ImageDraw/ExerciseBgImage";
+import { HtmlDrawableContent } from "../ImageDraw/HtmlDrawableContent";
 import { AuthContext } from "@/auth";
 import { useExAnswer } from "@/app/editor/hooks/useExAnswer";
 import { useEditorLessonId } from "@/app/editor/hooks/useEditorLessonId";
@@ -282,13 +282,10 @@ export const VoiceRecordExView: FC<TProps> = ({
 
       {!!image?.dataURL && (
         <div className="w-full max-w-full min-w-0 mb-4 sm:mb-6">
-          <Zoom>
-            <img
-              src={image.dataURL}
-              alt=""
-              className="block max-w-full h-auto max-h-[min(50vh,400px)] object-contain mx-auto"
-            />
-          </Zoom>
+          <ExerciseAttachedImages
+            images={(data as { images?: Array<{ dataURL?: string }> })?.images}
+            exId={Number((data as { id?: number })?.id || 0)}
+          />
         </div>
       )}
 
@@ -307,9 +304,11 @@ export const VoiceRecordExView: FC<TProps> = ({
           return (
             <div key={prompt.id} className="mb-8 w-full min-w-0">
               {htmlHasText(prompt.text) ? (
-                <div
+                <HtmlDrawableContent
+                  html={prompt.text}
                   className="text-base sm:text-lg mb-4 font-medium break-words editorClassName"
-                  dangerouslySetInnerHTML={{ __html: prompt.text }}
+                  exId={Number((data as { id?: number })?.id || 0)}
+                  indexOffset={30 + index}
                 />
               ) : prompts.length > 1 ? (
                 <p className="text-sm text-[#9B93B5] mb-3">#{index + 1}</p>

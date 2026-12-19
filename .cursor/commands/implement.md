@@ -1,10 +1,5 @@
-# Implement (one developer / one workstream)
+# Implement (legacy alias)
 
-You are **one implementer** for a **single workstream**. Do not review other streams or expand scope.
+Follow `.cursor/skills/implement/SKILL.md`.
 
-1. Require a workstream id from the user (`ws1`, `api`, `extension`, …). If missing, ask once.
-2. Read `docs/agent/<slug>-plan.md` and only your workstream section.
-3. Edit only your owned paths. Other paths: read-only if needed for boundaries.
-4. Update `docs/agent/<slug>-log-<wsid>.md` from `docs/agent/templates/log.md`.
-5. Stop when your acceptance criteria are done or blocked — do not start review/accept.
-
+You are **one implementer** for a **single workstream**. Require a workstream id, read the approved plan, edit only owned paths, and update `docs/agent/<slug>-log-<wsid>.md`.

@@ -88,3 +88,23 @@ export type TLessonMiniGameSend = {
   baseRevision: number;
   state: Record<string, unknown>;
 };
+
+export type TLessonImageDrawDetail = {
+  kind: "op" | "snapshot";
+  sessionId: number;
+  exId: number;
+  imageIndex: number;
+  revision: number;
+  actorId?: string;
+  clientEventId?: string;
+  op?: Record<string, unknown>;
+  state: Record<string, unknown>;
+  cleared?: boolean;
+};
+
+export type TLessonImageDrawSend = {
+  exId: number;
+  imageIndex: number;
+  clientEventId: string;
+  op: Record<string, unknown>;
+};

@@ -2,8 +2,13 @@
 import { FC } from "react";
 import { TTextDefaultData } from "../../editor/TextDefault/types";
 import { Card } from "@nextui-org/react";
-import Zoom from "react-medium-image-zoom";
-import "react-medium-image-zoom/dist/styles.css";
+import {
+  ExerciseAttachedImages,
+  ExerciseBgImage,
+  IMAGE_DRAW_EDITOR_OFFSET,
+  IMAGE_DRAW_HTML_OFFSET,
+} from "../ImageDraw/ExerciseBgImage";
+import { HtmlDrawableContent } from "../ImageDraw/HtmlDrawableContent";
 
 type TProps = {
   data: TTextDefaultData;
@@ -33,15 +38,12 @@ export const TextDefaultExView: FC<TProps> = ({ data, isPreview = false }) => {
           </p>
         )}
       </div>
-      {!!image && (
+      {!!data?.images?.length && (
         <div className="w-full max-w-full min-w-0">
-          <Zoom>
-            <img
-              src={image.dataURL}
-              alt=""
-              className="block max-w-full h-auto max-h-[min(50vh,400px)] object-contain mx-auto"
-            />
-          </Zoom>
+          <ExerciseAttachedImages
+            images={data.images}
+            exId={Number((data as { id?: number })?.id || 0)}
+          />
         </div>
       )}
       <div className={`py-4 sm:py-6 md:py-7 lg:py-8 w-full max-w-[886px] mx-auto`}>
@@ -56,15 +58,18 @@ export const TextDefaultExView: FC<TProps> = ({ data, isPreview = false }) => {
         >
           {/* eslint-disable-next-line jsx-a11y/alt-text */}
           {!!editorImage && (
-            <img
+            <ExerciseBgImage
               src={editorImage.dataURL}
-              alt=""
-              className="mb-4 sm:mb-6 w-full max-w-full h-auto object-contain"
+              exId={Number((data as { id?: number })?.id || 0)}
+              imageIndex={IMAGE_DRAW_EDITOR_OFFSET}
+              imgClass="mb-4 sm:mb-6 w-full max-w-full h-auto object-contain"
             />
           )}
-          <div
-            dangerouslySetInnerHTML={{ __html: data?.content }}
+          <HtmlDrawableContent
+            html={data?.content}
             className="editorClassName"
+            exId={Number((data as { id?: number })?.id || 0)}
+            indexOffset={IMAGE_DRAW_HTML_OFFSET}
           />
           {/* {!Boolean(data?.images?.length) && (
           <div

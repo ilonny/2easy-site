@@ -24,5 +24,5 @@ Copy scenarios from the plan; mark each:
 
 ## Recommendation
 
-- ship | re-open `/implement <wsid>` | re-run `/test-*`
+- ship | stop for the user | re-open `/implement <wsid>` | re-run `/test-*`
 

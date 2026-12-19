@@ -15,8 +15,7 @@ import { Card, Input } from "@nextui-org/react";
 import { ResponsiveTooltip } from "@/components/ResponsiveTooltip";
 import styles from "./styles.module.css";
 import { AuthContext } from "@/auth";
-import Zoom from "react-medium-image-zoom";
-import "react-medium-image-zoom/dist/styles.css";
+import { ExerciseAttachedImages } from "../ImageDraw/ExerciseBgImage";
 import { useEditorLessonId } from "@/app/editor/hooks/useEditorLessonId";
 import { useExAnswer } from "@/app/editor/hooks/useExAnswer";
 import { canTeacherActForStudent } from "@/app/editor/helpers/exerciseAnswerAccess";
@@ -336,13 +335,10 @@ export const FillGapsInputExViewComp: FC<TProps> = ({
       </div>
       {!!image && (
         <div className="w-full max-w-full min-w-0">
-          <Zoom>
-            <img
-              src={image.dataURL}
-              alt=""
-              className="block max-w-full h-auto max-h-[min(50vh,400px)] object-contain mx-auto"
-            />
-          </Zoom>
+          <ExerciseAttachedImages
+            images={(data as { images?: Array<{ dataURL?: string }> })?.images}
+            exId={Number((data as { id?: number })?.id || 0)}
+          />
         </div>
       )}
       <div

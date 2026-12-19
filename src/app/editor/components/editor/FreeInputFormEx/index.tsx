@@ -14,7 +14,7 @@ import { uuidv4 } from "@/app/editor/helpers";
 import { FreeInputFormExView } from "../../view/FreeInputFormExView";
 import { T } from "@/i18n/T";
 
-const defaultValuesStub: TFreeInputFormData = {
+const emptyFreeInput = (): TFreeInputFormData => ({
   title: "Let's practice!",
   titleColor: "#3F28C6",
   subtitle: "Look at the questions below",
@@ -26,7 +26,7 @@ const defaultValuesStub: TFreeInputFormData = {
       id: uuidv4(),
     },
   ],
-};
+});
 
 type TProps = {
   onSuccess: (id?: number) => void;
@@ -44,27 +44,14 @@ export const FreeInputFormEx: FC<TProps> = ({
   const { isLoading, saveFreeInputFormEx, success, createdId } =
     useUploadFreeInputFormEx(lastSortIndex, currentSortIndexToShift);
   const { data, changeData, resetData } = useExData<TFreeInputFormData>(
-    defaultValues || defaultValuesStub
+    defaultValues || emptyFreeInput()
   );
   const [images, setImages] = useState<TFreeInputFormData["images"]>(
     defaultValues?.images || []
   );
 
   useEffect(() => {
-    !data?.id &&
-      resetData({
-        title: "Let's practice!",
-        titleColor: "#3F28C6",
-        subtitle: "Look at the questions below",
-        description: "Write down your answers for each of them",
-        images: [],
-        questions: [
-          {
-            value: "",
-            id: uuidv4(),
-          },
-        ],
-      });
+    !data?.id && resetData(emptyFreeInput());
   }, []);
 
   useEffect(() => {
@@ -74,7 +61,7 @@ export const FreeInputFormEx: FC<TProps> = ({
   useEffect(() => {
     if (success) {
       onSuccess?.(createdId || undefined);
-      resetData(defaultValuesStub);
+      resetData(emptyFreeInput());
     }
   }, [createdId, onSuccess, success, resetData]);
 

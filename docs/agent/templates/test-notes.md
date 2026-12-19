@@ -19,5 +19,5 @@
 
 ## Recommendation
 
-- proceed to `/accept` | re-open `/implement <wsid>`
+- proceed to `/accept` | stop for the user | re-open `/implement <wsid>`
 

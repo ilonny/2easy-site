@@ -1,36 +1,54 @@
 ---
-description: Multi-agent workflow — roles, workstreams, file context
+description: Supervised multi-agent pipeline for Agent and Plan modes
 alwaysApply: true
 ---
 
 # Multi-agent workflow
 
-- One chat session = one role. For implement/test also one workstream id.
-- After a stage finishes, close the chat and open a new session for the next role.
-- Keep shared context in `docs/agent/` files — not long paste dumps in chat.
-- Do not touch `node_modules`, `.env*`, or commit secrets.
+Works in **Agent** and **Plan** modes. Shared context lives in `docs/agent/`.
+
+## When to run the pipeline
+
+- Non-trivial work (feature, multi-file change, API, cross-repo): run the supervised pipeline (`pipeline` skill).
+- Tiny obvious fix (typo, one-liner, copy): may implement immediately, still write a short `docs/agent/<slug>-log-ws1.md`.
+- Questions, research, explanations: answer directly; do not start the pipeline.
+
+## Supervised pipeline
+
+One Agent chat orchestrates the feature. Isolate roles with `.cursor/agents/` subagents. Do not mix implement and review in the same subagent.
+
+1. `/feature-plan` → `docs/agent/<slug>-plan.md`. **Stop and wait for user approval.**
+2. After approval: `/implement <wsid>` per workstream (parallel only if owned paths do not overlap) → `*-log-<wsid>.md`
+3. `/feature-review` → `*-review.md`
+4. `/test-automated` + `/test-manual` → `*-test-*.md`
+5. If review/test has blockers: **stop and report**. Re-open implement only after the user agrees, or if the user already asked to fix blockers.
+6. `/accept` → `*-accept.md` (`pass` or `fail`). On fail, stop and list blockers.
+
+Do not start implement before the plan is approved, unless the user explicitly skips planning (`just do it`, `без плана`, `skip plan`).
+
+`/plan` is Cursor Plan mode. The project planner is `/feature-plan`. `/review` is the built-in Bugbot/security picker. The project reviewer is `/feature-review`.
 
 ## Roles
 
-| Role | Command | Writes | Must not |
-|------|---------|--------|----------|
-| plan | `/plan` | `docs/agent/<slug>-plan.md` | write product code |
-| implement | `/implement` | code in owned paths + `docs/agent/<slug>-log-<wsid>.md` | expand scope / review others |
-| review | `/review` | `docs/agent/<slug>-review.md` | change code unless asked |
+| Role | Skill | Writes | Must not |
+|------|-------|--------|----------|
+| plan | `/feature-plan` | `docs/agent/<slug>-plan.md` | write product code |
+| implement | `/implement` | owned paths + `docs/agent/<slug>-log-<wsid>.md` | expand scope / review others |
+| review | `/feature-review` | `docs/agent/<slug>-review.md` | change product code unless asked |
 | test-automated | `/test-automated` | `docs/agent/<slug>-test-automated.md` | build features |
 | test-manual | `/test-manual` | `docs/agent/<slug>-test-manual.md` | build features |
 | accept | `/accept` | `docs/agent/<slug>-accept.md` | build features (hotfixes only if user asks) |
+
+A single role skill (`/implement ws1`, `/feature-review`, …) still runs only that role.
 
 ## Workstreams
 
 - Plan splits the task into workstreams with non-overlapping owned globs.
 - Shared files belong to one stream, or to a later `integration` stream.
-- Parallel `/implement ws1` and `/implement ws2` only when paths do not overlap.
+- Parallel implement only when paths do not overlap.
 - Cross-repo: lock API contract in backend plan first; client streams link to it.
 
-## Pipeline
+## Safety
 
-`/plan` → parallel `/implement <wsid>` → `/review` → `/test-automated` + `/test-manual` → `/accept`
-
-Accept starts only after required workstream logs exist and review + test notes are present (or explicitly marked skipped in those files).
-
+- Keep shared context in `docs/agent/` files — not long paste dumps in chat.
+- Do not touch `node_modules`, `.env*`, or commit secrets.

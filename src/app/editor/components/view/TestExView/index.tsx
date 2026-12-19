@@ -14,8 +14,7 @@ import {
 import { TQuestion, TTestData } from "../../editor/TestEx/types";
 import { Button, Card, Checkbox, Radio, RadioGroup } from "@nextui-org/react";
 import Image from "next/image";
-import Zoom from "react-medium-image-zoom";
-import "react-medium-image-zoom/dist/styles.css";
+import { ExerciseAttachedImages } from "../ImageDraw/ExerciseBgImage";
 import { AuthContext } from "@/auth";
 import { usePathname } from "next/navigation";
 import { useEditorLessonId } from "@/app/editor/hooks/useEditorLessonId";
@@ -615,13 +614,10 @@ export const TestExView: FC<TProps> = ({
       </div>
       {!!image && (
         <div className="w-full max-w-full min-w-0">
-          <Zoom>
-            <img
-              src={image.dataURL}
-              alt=""
-              className="block max-w-full h-auto max-h-[min(50vh,400px)] object-contain mx-auto"
-            />
-          </Zoom>
+          <ExerciseAttachedImages
+            images={(data as { images?: Array<{ dataURL?: string }> })?.images}
+            exId={Number((data as { id?: number })?.id || 0)}
+          />
         </div>
       )}
       <div className={`py-4 sm:py-6 md:py-7 lg:py-8 w-full`}>
