@@ -14,6 +14,8 @@ type TProps = {
   exId: number;
   activeStudentId?: number;
   disableDraw?: boolean;
+  gallerySrcs?: string[];
+  galleryIndex?: number;
 };
 
 export const ImageDrawSlide: FC<TProps> = ({
@@ -23,6 +25,8 @@ export const ImageDrawSlide: FC<TProps> = ({
   exId,
   activeStudentId,
   disableDraw = false,
+  gallerySrcs,
+  galleryIndex,
 }) => {
   const { profile } = useContext(AuthContext);
   const lessonId = Number(useEditorLessonId() || 0);
@@ -69,6 +73,8 @@ export const ImageDrawSlide: FC<TProps> = ({
       onDelete={draw.onDelete}
       onClear={draw.onClear}
       onUndo={draw.onUndo}
+      gallerySrcs={gallerySrcs}
+      galleryIndex={galleryIndex ?? imageIndex}
     />
   );
 };

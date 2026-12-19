@@ -51,6 +51,9 @@ export const ImageExView: FC<TProps> = ({
 }) => {
   const exId = Number(data?.id || 0);
   const hideDraw = disableDraw || isPreview || !exId;
+  const gallerySrcs = (data?.images || [])
+    .map((image) => image?.dataURL)
+    .filter((src): src is string => !!src);
 
   return (
     <div className="exercise-view-shell max-w-[866px] py-4 sm:py-6 md:py-7 lg:py-8">
@@ -87,6 +90,8 @@ export const ImageExView: FC<TProps> = ({
               exId={exId}
               activeStudentId={activeStudentId}
               disableDraw={hideDraw}
+              gallerySrcs={gallerySrcs}
+              galleryIndex={0}
             />
             {data?.images[0]?.text && (
               <p className="mt-3 text-center font-bold text-base sm:text-lg px-1 break-words">
@@ -109,6 +114,8 @@ export const ImageExView: FC<TProps> = ({
                         exId={exId}
                         activeStudentId={activeStudentId}
                         disableDraw={hideDraw}
+                        gallerySrcs={gallerySrcs}
+                        galleryIndex={index}
                       />
                       {image?.text && (
                         <p className="mt-3 text-center font-bold text-base sm:text-lg px-1 break-words">
@@ -139,6 +146,8 @@ export const ImageExView: FC<TProps> = ({
                       exId={exId}
                       activeStudentId={activeStudentId}
                       disableDraw={hideDraw}
+                      gallerySrcs={gallerySrcs}
+                      galleryIndex={index}
                     />
                   </div>
                   {image?.text && (
@@ -167,6 +176,8 @@ export const ImageExView: FC<TProps> = ({
                       exId={exId}
                       activeStudentId={activeStudentId}
                       disableDraw={hideDraw}
+                      gallerySrcs={gallerySrcs}
+                      galleryIndex={index}
                     />
                   </div>
                   {image?.text && (

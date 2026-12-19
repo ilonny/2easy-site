@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { T } from "@/i18n/T";
 import {
   buildArrowGeometry,
@@ -29,6 +30,8 @@ type TProps = {
   state: TImageDrawState;
   canDraw: boolean;
   author: string;
+  gallerySrcs?: string[];
+  galleryIndex?: number;
   onUpsert: (object: TImageDrawObject) => void;
   onDelete: (id: string) => void;
   onClear: () => void;
@@ -153,6 +156,8 @@ export const ImageDrawOverlay = ({
   state,
   canDraw,
   author,
+  gallerySrcs,
+  galleryIndex = 0,
   onUpsert,
   onDelete,
   onClear,
@@ -165,7 +170,14 @@ export const ImageDrawOverlay = ({
   const [active, setActive] = useState(false);
   const [drawing, setDrawing] = useState(false);
   const [zoomed, setZoomed] = useState(false);
+  const [zoomIndex, setZoomIndex] = useState(galleryIndex);
   const [box, setBox] = useState({ w: 1, h: 1 });
+  const [zoomBox, setZoomBox] = useState({ w: 1, h: 1 });
+  const zoomImgRef = useRef<HTMLImageElement | null>(null);
+  const gallery = gallerySrcs?.filter(Boolean) || [];
+  const zoomSources = gallery.length ? gallery : [src];
+  const zoomSrc = zoomSources[zoomIndex] || src;
+  const showZoomDrawings = zoomSrc === src;
   const [tool, setTool] = useState<TImageDrawTool>("pen");
   const [color, setColor] = useState(IMAGE_DRAW_COLORS[0]);
   const [width, setWidth] = useState(4);
@@ -188,6 +200,42 @@ export const ImageDrawOverlay = ({
     observer.observe(svg);
     return () => observer.disconnect();
   }, []);
+
+  useEffect(() => {
+    if (!zoomed) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setZoomed(false);
+      if (event.key === "ArrowRight" && zoomSources.length > 1) {
+        setZoomIndex((value) => (value + 1) % zoomSources.length);
+      }
+      if (event.key === "ArrowLeft" && zoomSources.length > 1) {
+        setZoomIndex(
+          (value) => (value - 1 + zoomSources.length) % zoomSources.length,
+        );
+      }
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [zoomed, zoomSources.length]);
+
+  useEffect(() => {
+    if (!zoomed) return;
+    const img = zoomImgRef.current;
+    if (!img) return;
+    const update = () => {
+      const rect = img.getBoundingClientRect();
+      setZoomBox({ w: rect.width || 1, h: rect.height || 1 });
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(img);
+    return () => observer.disconnect();
+  }, [zoomed, zoomSrc]);
 
   const finishShape = useCallback(
     (end: TImageDrawPoint) => {
@@ -230,6 +278,7 @@ export const ImageDrawOverlay = ({
   const onPointerDown = (event: ReactPointerEvent<SVGSVGElement>) => {
     if (!canDraw || !active || !svgRef.current) return;
     event.preventDefault();
+    event.stopPropagation();
     svgRef.current.setPointerCapture(event.pointerId);
     const point = toNorm(event, svgRef.current);
     drawingRef.current = true;
@@ -322,7 +371,14 @@ export const ImageDrawOverlay = ({
       <button
         type="button"
         className="absolute bottom-2 right-2 z-[2] flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-sm font-bold text-[#3F28C6] shadow"
-        onClick={() => setZoomed(true)}
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={(event) => {
+          event.stopPropagation();
+          setZoomIndex(
+            Math.max(0, Math.min(zoomSources.length - 1, galleryIndex)),
+          );
+          setZoomed(true);
+        }}
         aria-label="zoom"
       >
         ⤢
@@ -331,14 +387,21 @@ export const ImageDrawOverlay = ({
         <button
           type="button"
           className="absolute bottom-2 left-2 z-[2] flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-sm font-bold text-[#3F28C6] shadow"
-          onClick={() => setActive((value) => !value)}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation();
+            setActive((value) => !value);
+          }}
           aria-label="draw"
         >
           ✎
         </button>
       )}
       {canDraw && active && !drawing && (
-        <div className="absolute bottom-12 left-2 z-[2] flex max-w-[min(100%,420px)] flex-wrap items-center gap-1 rounded-xl bg-white/95 p-2 shadow">
+        <div
+          className="absolute bottom-12 left-2 z-[2] flex max-w-[min(100%,420px)] flex-wrap items-center gap-1 rounded-xl bg-white/95 p-2 shadow"
+          onPointerDown={(event) => event.stopPropagation()}
+        >
           {(
             [
               ["pen", "imageDraw.pen"],
@@ -395,21 +458,68 @@ export const ImageDrawOverlay = ({
           </button>
         </div>
       )}
-      {zoomed && (
-        <button
-          type="button"
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 p-4"
-          onClick={() => setZoomed(false)}
-          aria-label="close zoom"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={src}
-            alt={alt}
-            className="max-h-[92vh] max-w-[96vw] object-contain"
-          />
-        </button>
-      )}
+      {zoomed &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 p-4"
+            onClick={() => setZoomed(false)}
+            aria-label="close zoom"
+            role="button"
+          >
+            {zoomSources.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  className="absolute left-3 top-1/2 z-[1] flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-xl font-bold text-[#3F28C6] shadow"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setZoomIndex(
+                      (value) =>
+                        (value - 1 + zoomSources.length) % zoomSources.length,
+                    );
+                  }}
+                  aria-label="previous image"
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  className="absolute right-3 top-1/2 z-[1] flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-xl font-bold text-[#3F28C6] shadow"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setZoomIndex((value) => (value + 1) % zoomSources.length);
+                  }}
+                  aria-label="next image"
+                >
+                  ›
+                </button>
+              </>
+            )}
+            <div
+              className="relative max-h-[92vh] max-w-[96vw]"
+              onClick={(event) => event.stopPropagation()}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                ref={zoomImgRef}
+                src={zoomSrc}
+                alt={alt}
+                className="max-h-[92vh] max-w-[96vw] object-contain"
+              />
+              {showZoomDrawings && (
+                <svg
+                  viewBox="0 0 1 1"
+                  preserveAspectRatio="none"
+                  className="pointer-events-none absolute inset-0 h-full w-full"
+                >
+                  {state.objects.map((object) => renderObject(object, zoomBox))}
+                </svg>
+              )}
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 };
