@@ -518,7 +518,6 @@ export default function EditorPage() {
             is2easy={is2easy}
             isAdmin={isAdmin}
             activeStudentId={contextStudentId}
-            isView={!!lesson?.lesson_id_homework}
           />
           </ImageDrawSessionProvider>
           <div className="h-6 md:h-8 lg:h-10" />
