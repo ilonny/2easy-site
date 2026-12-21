@@ -45,6 +45,19 @@ export const isTeacherMarathonPath = (pathname?: string | null) => {
   return path === "/marathons" || path.startsWith("/marathons/");
 };
 
+export const marathonCardPath = (id: number | string) => `/marathons/${id}`;
+
+export const marathonReviewTabPath = (id: number | string) =>
+  `${marathonCardPath(id)}?tab=review`;
+
+/** Teacher lesson review: copy view + answers of one participant. */
+export const marathonReviewLessonPath = (
+  marathonId: number | string,
+  participantId: number | string,
+  marathonLessonId: number | string,
+) =>
+  `${marathonCardPath(marathonId)}/review/${participantId}/${marathonLessonId}`;
+
 export type TMarathonSessionProfile = {
   marathonHash?: string | null;
   origin?: string | null;

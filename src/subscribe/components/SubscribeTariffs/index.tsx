@@ -106,7 +106,7 @@ export const SubscribeTariffs: FC<TProps> = ({
   );
 
   const visiblePeriods = hasTariff
-    ? PERIOD_CARDS.filter((card) => card.type === currentPeriod)
+    ? PERIOD_CARDS.filter((card) => !isShorterPeriod(card.type, currentPeriod))
     : PERIOD_CARDS;
 
   return (
@@ -287,7 +287,10 @@ export const SubscribeTariffs: FC<TProps> = ({
               card.highlightWidth[PERIOD_CARDS.findIndex((item) => item.type === card.type)] ||
               "54%";
             const showUpgrade =
-              hasTariff && planSizeRank(planSize) > planSizeRank(seats.planSize);
+              hasTariff &&
+              planSizeRank(planSize) >= planSizeRank(seats.planSize) &&
+              (planSize !== seats.planSize ||
+                isShorterPeriod(currentPeriod, card.type));
             return (
               <div
                 className="p-4 lg:p-6 bg-white w-[100%] max-w-[387px]"

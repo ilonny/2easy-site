@@ -21,8 +21,8 @@ import {
   ModalHeader,
 } from "@nextui-org/react";
 import { ImageListType } from "react-images-uploading";
-import { useParams, useRouter } from "next/navigation";
-import { useContext, useEffect, useState } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useContext, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import Dino from "@/assets/images/dino.gif";
 import { MarathonCover } from "../components/MarathonCover";
@@ -39,7 +39,7 @@ import {
   useMarathonParticipants,
   useMarathonProgress,
 } from "../hooks/useMarathonApi";
-import { publicMarathonUrl } from "../lib/paths";
+import { marathonCardPath, publicMarathonUrl } from "../lib/paths";
 import { marathonAddErrorMessage } from "../lib/lessonCopies";
 import {
   canUseOpenLink,
@@ -52,10 +52,22 @@ import type { TMarathonSettings } from "../lib/types";
 
 type TTab = "lessons" | "participants" | "review" | "allowlist" | "settings";
 
+const TAB_KEYS: TTab[] = [
+  "lessons",
+  "participants",
+  "review",
+  "allowlist",
+  "settings",
+];
+
+const isMarathonTab = (value: string | null): value is TTab =>
+  Boolean(value && TAB_KEYS.includes(value as TTab));
+
 export default function MarathonCardPage() {
   withLogin();
   const params = useParams() as { id: string };
   const router = useRouter();
+  const searchParams = useSearchParams();
   const id = parseRouteIdNumber(params.id) || 0;
   const { profile, authIsLoading } = useContext(AuthContext);
   const { subscription } = useContext(SibscribeContext) as {
@@ -73,7 +85,30 @@ export default function MarathonCardPage() {
   const allowlistQuery = useMarathonAllowlist(id, enabled);
   const mutations = useMarathonMutations(id);
   const { uploadImages } = useUploadImage();
-  const [tab, setTab] = useState<TTab>("lessons");
+  const queryTab = searchParams.get("tab");
+  const [tab, setTabState] = useState<TTab>(
+    isMarathonTab(queryTab) ? queryTab : "lessons",
+  );
+
+  const setTab = useCallback(
+    (next: TTab) => {
+      setTabState(next);
+      const query = new URLSearchParams(searchParams.toString());
+      if (next === "lessons") query.delete("tab");
+      else query.set("tab", next);
+      const qs = query.toString();
+      router.replace(`${marathonCardPath(id)}${qs ? `?${qs}` : ""}`, {
+        scroll: false,
+      });
+    },
+    [id, router, searchParams],
+  );
+
+  useEffect(() => {
+    const next = searchParams.get("tab");
+    setTabState(isMarathonTab(next) ? next : "lessons");
+  }, [searchParams]);
+
   const [settings, setSettings] = useState<TMarathonSettings>(
     settingsFromMarathon(null),
   );
@@ -95,7 +130,7 @@ export default function MarathonCardPage() {
 
   useEffect(() => {
     if (!showAllowlist && tab === "allowlist") setTab("lessons");
-  }, [showAllowlist, tab]);
+  }, [setTab, showAllowlist, tab]);
 
   const copyLink = async () => {
     if (!hash) return;
@@ -313,14 +348,6 @@ export default function MarathonCardPage() {
           progress={progressQuery.data?.progress || []}
           teacherReview={Boolean(marathon?.teacher_review)}
           sequentialUnlockOn={marathon?.sequential_unlock_on}
-          isBusy={mutations.reviewLesson.isPending}
-          onReview={({ participantId, marathonLessonId, approved }) => {
-            void mutations.reviewLesson.mutateAsync({
-              participantId,
-              marathonLessonId,
-              approved,
-            });
-          }}
         />
       )}
 

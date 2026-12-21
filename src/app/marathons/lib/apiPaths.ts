@@ -51,4 +51,8 @@ export const marathonApi = {
     `/marathon/public/${encodeURIComponent(hash)}/stats`,
   publicLeaderboard: (hash: string) =>
     `/marathon/public/${encodeURIComponent(hash)}/leaderboard`,
+  dictionary: (hash: string) =>
+    `/marathon/public/${encodeURIComponent(hash)}/dictionary`,
+  dictionaryLearned: (hash: string) =>
+    `/marathon/public/${encodeURIComponent(hash)}/dictionary/learned`,
 };

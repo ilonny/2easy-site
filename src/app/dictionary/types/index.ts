@@ -42,6 +42,32 @@ export type TCreateWordPayload = {
   lessonId?: number;
 };
 
+/** Default CRM dictionary keyed by student id. */
+export type TDictionaryCrmSource = {
+  kind: "crm";
+  studentId: number;
+};
+
+/** Marathon participant dictionary keyed by public hash. */
+export type TDictionaryMarathonSource = {
+  kind: "marathon";
+  hash: string;
+};
+
+export type TDictionarySource =
+  | TDictionaryCrmSource
+  | TDictionaryMarathonSource;
+
+/**
+ * Hook/component input. A bare number stays CRM `studentId` so existing
+ * callers keep compiling and hitting `/dictionary/:id`.
+ */
+export type TDictionarySourceInput =
+  | number
+  | TDictionarySource
+  | null
+  | undefined;
+
 export type TLessonBulkCreateWordsResult = {
   lessonId: number;
   totalStudents: number;

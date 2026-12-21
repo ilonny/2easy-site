@@ -30,7 +30,6 @@ import {
   constructorLessonIdOf,
   filterPickerLessons,
   hasOriginalAttachRows,
-  isMarathonCopyRow,
   lessonSourceKind,
   marathonConstructorReturnTo,
   mineCatalogLessons,
@@ -295,7 +294,6 @@ export const MarathonLessonPicker = ({
           const copyId = constructorLessonIdOf(row);
           const rowId = marathonLessonRowId(row);
           const override = accessOverrideOf(row);
-          const isCopy = isMarathonCopyRow(row);
           const sourceKind = lessonSourceKind(row);
           return (
             <li
@@ -307,18 +305,9 @@ export const MarathonLessonPicker = ({
                 className="size-12 rounded-lg object-cover"
               />
               <div className="min-w-0 flex-1">
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <p className="truncate font-medium">
-                    {row.title || `#${copyId || rowId}`}
-                  </p>
-                  <Chip size="sm" variant="flat" color={isCopy ? "primary" : "warning"}>
-                    {isCopy ? (
-                      <T k="marathons.chipCopy" defaultText="Копия" />
-                    ) : (
-                      <T k="marathons.chipOriginal" defaultText="Исходник" />
-                    )}
-                  </Chip>
-                </div>
+                <p className="truncate font-medium">
+                  {row.title || `#${copyId || rowId}`}
+                </p>
                 <p className="text-xs text-default-500">
                   {sourceKind === "2easy" ? (
                     <T k="marathons.source2easy" defaultText="2easy" />

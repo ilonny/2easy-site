@@ -6,10 +6,11 @@ import {
   fetchPatch,
   fetchPostJson,
 } from "@/api";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { toast } from "react-toastify";
 import {
   TCreateWordPayload,
+  TDictionarySourceInput,
   TLessonBulkCreateWordsResult,
   TTranslateResult,
   TDictionaryItem,
@@ -17,6 +18,16 @@ import {
 } from "../types";
 import { parseApiErrorMessage } from "../utils/apiError";
 import { buildDictionaryQueryString } from "../utils/buildDictionaryQuery";
+import {
+  dictionaryCreatePath,
+  dictionaryDeletePath,
+  dictionaryLearnedPath,
+  dictionaryListPath,
+  dictionarySourceIdentity,
+  dictionarySourceKey,
+  isDictionarySourceReady,
+  resolveDictionarySource,
+} from "../utils/dictionaryTransport";
 
 export const createWordsForLesson = async (
   lessonId: number,
@@ -47,13 +58,27 @@ export const createWordsForLesson = async (
   return res.json() as Promise<TLessonBulkCreateWordsResult>;
 };
 
-export const useDictionary = (studentId: number) => {
+export const useDictionary = (studentIdOrSource: TDictionarySourceInput = 0) => {
+  const { sourceKind, sourceStudentId, sourceHash } =
+    dictionarySourceIdentity(studentIdOrSource);
+
+  const source = useMemo(
+    () =>
+      resolveDictionarySource(
+        sourceKind === "marathon"
+          ? { kind: "marathon", hash: sourceHash }
+          : sourceStudentId,
+      ),
+    [sourceHash, sourceKind, sourceStudentId],
+  );
+  const sourceKey = dictionarySourceKey(source);
+
   const [items, setItems] = useState<TDictionaryItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
   const getDictionary = useCallback(
     async (params: TDictionaryListParams = {}) => {
-      if (!studentId) {
+      if (!isDictionarySourceReady(source) || !source) {
         setItems([]);
         return [];
       }
@@ -62,7 +87,7 @@ export const useDictionary = (studentId: number) => {
       try {
         const queryString = buildDictionaryQueryString(params);
         const res = await fetchGet({
-          path: `/dictionary/${studentId}${queryString ? `?${queryString}` : ""}`,
+          path: `${dictionaryListPath(source)}${queryString ? `?${queryString}` : ""}`,
           isSecure: true,
         });
 
@@ -80,7 +105,7 @@ export const useDictionary = (studentId: number) => {
         setIsLoading(false);
       }
     },
-    [studentId]
+    [source]
   );
 
   const translateWord = useCallback(
@@ -111,8 +136,12 @@ export const useDictionary = (studentId: number) => {
 
   const createWord = useCallback(
     async (data: TCreateWordPayload) => {
+      if (!isDictionarySourceReady(source) || !source) {
+        return null;
+      }
+
       const res = await fetchPostJson({
-        path: `/dictionary/${studentId}`,
+        path: dictionaryCreatePath(source),
         isSecure: true,
         data,
       });
@@ -124,13 +153,17 @@ export const useDictionary = (studentId: number) => {
 
       return res.json() as Promise<TDictionaryItem>;
     },
-    [studentId]
+    [source]
   );
 
   const updateLearned = useCallback(
     async (ids: number[], isLearned: boolean) => {
+      if (!isDictionarySourceReady(source) || !source) {
+        return false;
+      }
+
       const res = await fetchPatch({
-        path: `/dictionary/${studentId}/learned`,
+        path: dictionaryLearnedPath(source),
         isSecure: true,
         data: { ids, isLearned },
       });
@@ -142,13 +175,17 @@ export const useDictionary = (studentId: number) => {
 
       return true;
     },
-    [studentId]
+    [source]
   );
 
   const deleteWords = useCallback(
     async (ids: number[]) => {
+      if (!isDictionarySourceReady(source) || !source) {
+        return false;
+      }
+
       const res = await fetchDelete({
-        path: `/dictionary/${studentId}`,
+        path: dictionaryDeletePath(source),
         isSecure: true,
         data: { ids },
       });
@@ -160,12 +197,14 @@ export const useDictionary = (studentId: number) => {
 
       return true;
     },
-    [studentId]
+    [source]
   );
 
   return {
     items,
     isLoading,
+    source,
+    sourceKey,
     getDictionary,
     translateWord,
     createWord,

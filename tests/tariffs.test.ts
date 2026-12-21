@@ -99,6 +99,8 @@ test("upgrade checkout sources resolve period before sending plan_upgrade", () =
   assert.match(grid, /resolveUpgradePeriod/);
   assert.match(grid, /kind === "plan_upgrade"/);
   assert.match(grid, /sizeChoice \?\? \(hasTariff \? seats\.planSize : "s"\)/);
+  assert.match(grid, /!isShorterPeriod\(card\.type, currentPeriod\)/);
+  assert.match(grid, /isShorterPeriod\(currentPeriod, card\.type\)/);
   assert.match(landing, /resolveUpgradePeriod/);
   assert.match(landing, /checkoutPeriod/);
   assert.match(
@@ -109,6 +111,9 @@ test("upgrade checkout sources resolve period before sending plan_upgrade", () =
     landing,
     /periodChoice \?\? \(seats\.isPaid \? currentPeriod : "month"\)/,
   );
+  assert.match(landing, /isShorterPeriod\(item\.type, currentPeriod\)/);
+  assert.match(landing, /disabled=\{periodLocked\}/);
+  assert.match(landing, /isShorterPeriod\("month", currentPeriod\)/);
   assert.match(payment, /resolveUpgradePeriod\(currentPeriod, requestedType\)/);
 });
 

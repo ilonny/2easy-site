@@ -22,7 +22,8 @@ export const useEditorLessonId = () => {
   if (pathname?.startsWith("/board/") || pathname?.startsWith("/boards/")) {
     return undefined;
   }
-  return params?.id;
+  // /lessons/:id and /editor/:id use `id`. Marathon player is /m/:hash/lessons/:lessonId.
+  return params?.id ?? params?.lessonId;
 };
 
 /**

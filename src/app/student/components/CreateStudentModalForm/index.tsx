@@ -7,7 +7,7 @@ import {
   ModalContent,
   ModalHeader,
 } from "@nextui-org/react";
-import { FC, useCallback, useState } from "react";
+import { FC, useCallback, useContext, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { T } from "@/i18n/T";
 import i18n from "@/i18n/config";
@@ -19,8 +19,14 @@ import {
   brandPrimaryBtnClassName,
 } from "@/components/brandUi";
 import { nestedOverlayModalClassNames } from "@/constants/uiLayers";
-import { parsePlanUpgradeRequired, type TPlanUpgradeRequired } from "./planUpgrade";
+import {
+  parsePlanUpgradeRequired,
+  planUpgradeFromSubscription,
+  type TPlanUpgradeRequired,
+} from "./planUpgrade";
 import { PlanUpgradeRequiredModal } from "./PlanUpgradeRequiredModal";
+import { SibscribeContext } from "@/subscribe/context";
+import type { TSubscriptionBilling } from "@/subscribe/types";
 
 type TProps = {
   isVisible: boolean;
@@ -51,9 +57,20 @@ export const CreateStudentModalForm: FC<TProps> = ({
   });
   const [upgradeRequired, setUpgradeRequired] =
     useState<TPlanUpgradeRequired | null>(null);
+  const { subscription } = useContext(SibscribeContext) as {
+    subscription?: TSubscriptionBilling | null;
+  };
 
   const onSubmit = useCallback(
     async (_data) => {
+      if (!_data?.id) {
+        const localUpgrade = planUpgradeFromSubscription(subscription);
+        if (localUpgrade) {
+          setIsVisible(false);
+          setUpgradeRequired(localUpgrade);
+          return;
+        }
+      }
       const lessonRes = await fetchPostJson({
         path: _data?.id ? "/student/edit" : "/student/create",
         isSecure: true,
@@ -79,7 +96,7 @@ export const CreateStudentModalForm: FC<TProps> = ({
         checkResponse(lesson);
       }
     },
-    [onSuccess, setIsVisible]
+    [onSuccess, setIsVisible, subscription]
   );
 
   const title = watch("name");

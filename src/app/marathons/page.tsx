@@ -56,7 +56,6 @@ export default function MarathonsPage() {
 
   const marathons = listQuery.data || [];
   const marathonUsed = seats.marathonCount ?? 0;
-  const liveUsed = seats.liveCount;
 
   return (
     <CatalogPageShell
@@ -69,15 +68,6 @@ export default function MarathonsPage() {
       }
     >
       <div className="mx-auto flex w-full max-w-[720px] flex-col gap-1 text-center text-sm text-default-500">
-        {liveUsed != null && (
-          <p>
-            <T
-              k="marathons.liveSeats"
-              defaultText="Онлайн-ученики: {{used}} / {{limit}}"
-              values={{ used: liveUsed, limit: seats.liveLimit }}
-            />
-          </p>
-        )}
         <p>
           <T
             k="marathons.marathonSeats"

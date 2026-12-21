@@ -6,6 +6,8 @@ import {
   marathonHashFromPathname,
   marathonHashFromProfile,
   marathonLessonPath,
+  marathonReviewLessonPath,
+  marathonReviewTabPath,
   publicMarathonUrl,
   unauthorizedRedirectPath,
 } from "../src/app/marathons/lib/paths.ts";
@@ -38,6 +40,11 @@ test("marathon session is profile hash or origin, not leftover storage", () => {
   assert.equal(isMarathonSessionProfile({ origin: "crm" }), false);
 });
 
+test("teacher review lesson path and return tab stay on the marathon card", () => {
+  assert.equal(marathonReviewTabPath(6), "/marathons/6?tab=review");
+  assert.equal(marathonReviewLessonPath(6, 1, 2), "/marathons/6/review/1/2");
+});
+
 test("teacher open/close and review routes match live API", () => {
   assert.equal(marathonApi.lessonOpen(4, 11), "/marathon/4/lessons/11/open");
   assert.equal(marathonApi.lessonClose(4, 11), "/marathon/4/lessons/11/close");
@@ -50,4 +57,20 @@ test("teacher open/close and review routes match live API", () => {
     marathonApi.participantReview(4, 8, 11),
     "/marathon/4/participants/8/lessons/11/review",
   );
+});
+
+test("marathon dictionary API paths stay under public hash", () => {
+  assert.equal(
+    marathonApi.dictionary("flow-1"),
+    "/marathon/public/flow-1/dictionary",
+  );
+  assert.equal(
+    marathonApi.dictionaryLearned("flow-1"),
+    "/marathon/public/flow-1/dictionary/learned",
+  );
+  assert.equal(
+    marathonApi.dictionary("a/b"),
+    "/marathon/public/a%2Fb/dictionary",
+  );
+  assert.doesNotMatch(marathonApi.dictionary("flow-1"), /\/dictionary\/\d/);
 });

@@ -368,13 +368,6 @@ export const PaymentForm = (props: TProps) => {
               values={{ days: quote.unusedDays }}
             />
           </p>
-          <p>
-            <T
-              k="payment.upgradeFormula"
-              defaultText="Формула: {{formula}}"
-              values={{ formula: quote.formula }}
-            />
-          </p>
           <p className="font-bold">
             <T
               k="payment.upgradeSurcharge"

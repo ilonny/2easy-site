@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 const read = (relative: string) =>
@@ -62,16 +64,36 @@ test("teacher marathon add copies a source and guest catalog stays public", () =
   assert.match(header, /href: "\/grammar"/);
 });
 
-test("teacher review tab loads progress, answers and approve/reject", () => {
+test("teacher review tab loads progress, review route and throw on failed review", () => {
   const panel = read("../src/app/marathons/components/MarathonReviewPanel.tsx");
   const api = read("../src/app/marathons/hooks/useMarathonApi.ts");
   const card = read("../src/app/marathons/[id]/page.tsx");
+  const review = read(
+    "../src/app/marathons/[id]/review/[participantId]/[marathonLessonId]/page.tsx",
+  );
+  const paths = read("../src/app/marathons/lib/paths.ts");
   assert.match(api, /marathonApi.progress/);
-  assert.match(panel, /participantAnswers/);
+  assert.match(paths, /marathonReviewLessonPath/);
+  assert.match(paths, /tab=review/);
+  assert.doesNotMatch(panel, /participantAnswers/);
+  assert.match(panel, /Accordion/);
+  assert.match(panel, /AccordionItem/);
+  assert.match(panel, /selectionMode="multiple"/);
+  assert.match(panel, /marathonReviewLessonPath/);
   assert.match(api, /participantReview/);
   assert.match(api, /approved/);
+  assert.match(api, /data\?\.success !== true/);
+  assert.match(api, /throw new Error/);
   assert.match(card, /MarathonReviewPanel/);
   assert.match(card, /useMarathonProgress/);
+  assert.match(card, /searchParams\.get\("tab"\)/);
+  assert.match(card, /tab === "review"/);
+  assert.match(review, /withLogin/);
+  assert.match(review, /EditorLessonIdProvider/);
+  assert.match(review, /activeStudentId=\{studentId\}/);
+  assert.match(review, /marathonReviewTabPath/);
+  assert.match(review, /marathons\.acceptLesson/);
+  assert.doesNotMatch(review, /participantAnswers/);
 });
 
 test("checkResponse does not send /m 401 to /login", () => {
@@ -98,6 +120,76 @@ test("marathon player reuses ExList and skips teacher withLogin", () => {
   const source = read("../src/app/m/[hash]/lessons/[lessonId]/page.tsx");
   assert.match(source, /from "@\/app\/editor\/components\/view\/ExList"/);
   assert.doesNotMatch(source, /withLogin/);
+});
+
+test("marathon player pins exercise answers to the route lessonId", () => {
+  const player = read("../src/app/m/[hash]/lessons/[lessonId]/page.tsx");
+  const hook = read("../src/app/editor/hooks/useEditorLessonId.ts");
+  const answers = read("../src/app/editor/hooks/useExAnswer.ts");
+  assert.match(player, /EditorLessonIdProvider/);
+  assert.match(player, /lessonId=\{lessonIdNum \?\? lessonId\}/);
+  assert.match(hook, /params\?\.id \?\? params\?\.lessonId/);
+  assert.match(answers, /if \(!lessonIdNum \|\| !exIdNum\)/);
+});
+
+const collectFiles = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = join(dir, entry.name);
+    return entry.isDirectory() ? collectFiles(full) : [full];
+  });
+
+test("marathon /m pages never call CRM dictionary paths", () => {
+  const root = fileURLToPath(new URL("../src/app/m", import.meta.url));
+  for (const file of collectFiles(root)) {
+    const source = readFileSync(file, "utf8");
+    assert.doesNotMatch(source, /['"`]\/dictionary\//, file);
+    assert.doesNotMatch(source, /\/dictionary\/\$\{/, file);
+    assert.doesNotMatch(source, /useDictionary/, file);
+    assert.doesNotMatch(source, /\/lessons\/[^"'`]+\/dictionary/, file);
+  }
+});
+
+test("marathon cabinet opens participant dictionary only after login", () => {
+  const cabinet = read("../src/app/m/[hash]/page.tsx");
+  const loggedStart = cabinet.indexOf("if (loggedIntoThis)");
+  const guestStart = cabinet.lastIndexOf("return (\n    <CatalogPageShell title={title}>");
+  assert.ok(loggedStart > 0 && guestStart > loggedStart);
+  const loggedSection = cabinet.slice(loggedStart, guestStart);
+  const guestSection = cabinet.slice(guestStart);
+  assert.match(loggedSection, /DictionaryModal/);
+  assert.match(loggedSection, /source=\{\{ kind: "marathon", hash \}\}/);
+  assert.match(loggedSection, /dictionary\.tab/);
+  assert.match(loggedSection, /Словарь/);
+  assert.doesNotMatch(loggedSection, /profile\.studentId/);
+  assert.doesNotMatch(guestSection, /DictionaryModal/);
+  assert.doesNotMatch(guestSection, /dictionary\.tab/);
+  assert.doesNotMatch(guestSection, /Словарь/);
+  assert.doesNotMatch(cabinet, /withLogin/);
+  assert.doesNotMatch(cabinet, /\/login/);
+});
+
+test("marathon player reuses dictionary UI with copy lessonId and no CRM dictionary", () => {
+  const player = read("../src/app/m/[hash]/lessons/[lessonId]/page.tsx");
+  const api = read("../src/app/marathons/lib/apiPaths.ts");
+  assert.match(player, /id="lessonContentWrapper"/);
+  assert.match(player, /DictionarySelectionWidget/);
+  assert.match(player, /wrapperId="lessonContentWrapper"/);
+  assert.match(player, /LessonDictionaryButton/);
+  assert.match(player, /LessonDictionaryLayer/);
+  assert.match(player, /source=\{\{ kind: "marathon", hash \}\}/);
+  assert.match(player, /lessonId=\{playableCopyId\}/);
+  assert.match(player, /playableCopyId = lessonIdNum/);
+  assert.match(player, /openAddWord\(selection\)/);
+  assert.match(player, /openDictionary\(\)/);
+  assert.doesNotMatch(player, /['"`]\/dictionary\//);
+  assert.doesNotMatch(player, /useDictionary/);
+  assert.doesNotMatch(player, /defaultAddWordStudentId/);
+  assert.doesNotMatch(player, /openDictionary\(Number\(profile/);
+  assert.doesNotMatch(player, /withLogin/);
+  assert.doesNotMatch(player, /\/login/);
+  assert.match(api, /dictionary:/);
+  assert.match(api, /dictionaryLearned:/);
+  assert.match(api, /\/marathon\/public\/\$\{encodeURIComponent\(hash\)\}\/dictionary/);
 });
 
 test("settings form patches from latest state so title is not wiped", () => {

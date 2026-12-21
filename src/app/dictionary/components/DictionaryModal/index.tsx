@@ -23,8 +23,12 @@ import ArrowRightIcon from "@/assets/icons/arrow_right.svg";
 import { DictionaryIcon } from "@/components/icons/DictionaryIcon";
 import { T } from "@/i18n/T";
 import i18n from "@/i18n/config";
-import { DictionaryTab } from "../../types";
+import { DictionaryTab, TDictionarySource } from "../../types";
 import { useDictionaryModal } from "../../hooks/useDictionaryModal";
+import {
+  crmStudentIdFromSource,
+  resolveDictionarySource,
+} from "../../utils/dictionaryTransport";
 import {
   DICTIONARY_ACTIONS_POPOVER_CLASS,
   DICTIONARY_LIST_SCROLL_CLASS,
@@ -57,7 +61,8 @@ import { TrainingPanel } from "../TrainingPanel";
 type TProps = {
   isOpen: boolean;
   onClose: () => void;
-  studentId: number;
+  studentId?: number;
+  source?: TDictionarySource;
   initialLessonId?: number;
 };
 
@@ -65,8 +70,12 @@ export const DictionaryModal: FC<TProps> = ({
   isOpen,
   onClose,
   studentId,
+  source: sourceProp,
   initialLessonId,
 }) => {
+  const source = resolveDictionarySource(sourceProp ?? studentId);
+  const crmStudentId = crmStudentIdFromSource(source) || studentId || 0;
+
   const {
     items,
     isLoading,
@@ -95,8 +104,14 @@ export const DictionaryModal: FC<TProps> = ({
     openAddWordModal,
     handleWordAdded,
     setLessonWordFilterMode,
+    sourceKey,
     createWordLessonId,
-  } = useDictionaryModal({ isOpen, studentId, initialLessonId });
+  } = useDictionaryModal({
+    isOpen,
+    studentId: crmStudentId,
+    source: source ?? undefined,
+    initialLessonId,
+  });
 
   const isTrainingTab = activeTab === "training";
 
@@ -158,7 +173,7 @@ export const DictionaryModal: FC<TProps> = ({
                 className={`${DICTIONARY_MODAL_SECTION_PADDING_CLASS} flex flex-col flex-1 min-h-0 pb-2`}
               >
                 <TrainingPanel
-                  key={`${studentId}-${isOpen ? "open" : "closed"}`}
+                  key={`${sourceKey || crmStudentId}-${isOpen ? "open" : "closed"}`}
                   items={items}
                   isLoading={isLoading}
                 />
@@ -368,7 +383,8 @@ export const DictionaryModal: FC<TProps> = ({
       <AddWordModal
         isVisible={addWordModalOpen}
         setIsVisible={setAddWordModalOpen}
-        studentId={studentId}
+        studentId={source?.kind === "marathon" ? undefined : crmStudentId}
+        source={source ?? undefined}
         sourceWord={newWordText.trim()}
         lessonId={createWordLessonId}
         onSuccess={handleWordAdded}

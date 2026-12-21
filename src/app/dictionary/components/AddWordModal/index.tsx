@@ -35,11 +35,17 @@ import {
 import { SpeakWordButton } from "../SpeakWordButton";
 import { LanguageSelect } from "../LanguageSelect";
 import { SwapLanguagesButton } from "../SwapLanguagesButton";
+import { TDictionarySource } from "../../types";
+import {
+  isMarathonDictionarySource,
+  resolveDictionarySource,
+} from "../../utils/dictionaryTransport";
 
 type TProps = {
   isVisible: boolean;
   setIsVisible: (val: boolean) => void;
   studentId?: number;
+  source?: TDictionarySource;
   bulkLessonId?: number;
   bulkLessonStudentIds?: number[];
   sourceWord: string;
@@ -51,13 +57,16 @@ export const AddWordModal: FC<TProps> = ({
   isVisible,
   setIsVisible,
   studentId,
+  source: sourceProp,
   bulkLessonId,
   bulkLessonStudentIds,
   sourceWord,
   lessonId,
   onSuccess,
 }) => {
-  const { translateWord, createWord } = useDictionary(studentId ?? 0);
+  const source = resolveDictionarySource(sourceProp ?? studentId);
+  const isMarathon = isMarathonDictionarySource(source);
+  const { translateWord, createWord } = useDictionary(source ?? 0);
   const { languages, getLanguages, isLoading: isLanguagesLoading } =
     useLanguages();
   const [isSaving, setIsSaving] = useState(false);
@@ -116,7 +125,9 @@ export const AddWordModal: FC<TProps> = ({
     };
 
     try {
-      if (bulkLessonId) {
+      // Teacher bulk stays CRM-only. Marathon create is a single POST to
+      // `/marathon/public/:hash/dictionary` with the playable copy lessonId.
+      if (bulkLessonId && !isMarathon) {
         const result = await createWordsForLesson(
           bulkLessonId,
           payload,
@@ -130,7 +141,7 @@ export const AddWordModal: FC<TProps> = ({
         return;
       }
 
-      if (!studentId) {
+      if (!source) {
         return;
       }
 
@@ -150,11 +161,12 @@ export const AddWordModal: FC<TProps> = ({
     bulkLessonStudentIds,
     createWord,
     finishSuccess,
+    isMarathon,
     lessonId,
     persistLanguagePair,
+    source,
     sourceLanguageCode,
     sourceWord,
-    studentId,
     targetLanguageCode,
     translatedWord,
   ]);

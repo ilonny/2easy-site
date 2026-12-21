@@ -672,6 +672,9 @@ export const useExAnswer = (params: TParams) => {
       if (isPresentationMode) {
         return;
       }
+      if (!lessonIdNum || !exIdNum) {
+        return;
+      }
       const { answersMap, targetStudentId, sync_v } = await fetchAnswersMap();
       if (!mountedRef.current) {
         return answersMap;
@@ -682,7 +685,7 @@ export const useExAnswer = (params: TParams) => {
         detectReset: false,
       });
     },
-    [isPresentationMode, fetchAnswersMap, applyAnswers]
+    [isPresentationMode, fetchAnswersMap, applyAnswers, lessonIdNum, exIdNum]
   );
 
   useEffect(() => {

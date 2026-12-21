@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { parsePlanUpgradeRequired } from "../src/app/student/components/CreateStudentModalForm/planUpgrade.ts";
+import {
+  parsePlanUpgradeRequired,
+  planUpgradeFromSubscription,
+} from "../src/app/student/components/CreateStudentModalForm/planUpgrade.ts";
 
 const createSource = readFileSync(
   new URL(
@@ -62,11 +65,63 @@ test("N>150 asks for a school tariff", () => {
   assert.equal(parsed?.recommendedSize, "school");
 });
 
+test("create is blocked locally when live seats are full", () => {
+  const blocked = planUpgradeFromSubscription({
+    success: true,
+    subscribe_type_id: 2,
+    plan_size: "s",
+    liveCount: 30,
+    liveLimit: 30,
+    upgradeTo: ["m", "l"],
+  });
+  assert.ok(blocked);
+  assert.equal(blocked?.liveCount, 30);
+  assert.equal(blocked?.liveLimit, 30);
+  assert.equal(blocked?.recommendedSize, "m");
+  assert.equal(blocked?.needsSchool, false);
+
+  const open = planUpgradeFromSubscription({
+    success: true,
+    subscribe_type_id: 2,
+    plan_size: "s",
+    liveCount: 3,
+    liveLimit: 30,
+    upgradeTo: ["m", "l"],
+  });
+  assert.equal(open, null);
+
+  const school = planUpgradeFromSubscription(
+    {
+      success: true,
+      subscribe_type_id: 2,
+      isSchoolSubscription: true,
+      liveCount: 30,
+      liveLimit: 30,
+    },
+    { isSchool: true },
+  );
+  assert.equal(school, null);
+
+  const fromList = planUpgradeFromSubscription(
+    { success: true, subscribe_type_id: 2, plan_size: "s" },
+    { liveCountFallback: 30 },
+  );
+  assert.equal(fromList?.liveCount, 30);
+});
+
 test("create and unarchive UI open the upgrade modal instead of a generic toast", () => {
   assert.match(createSource, /parsePlanUpgradeRequired/);
+  assert.match(createSource, /planUpgradeFromSubscription/);
   assert.match(createSource, /PlanUpgradeRequiredModal/);
   assert.match(listSource, /parsePlanUpgradeRequired/);
+  assert.match(listSource, /planUpgradeFromSubscription/);
   assert.match(listSource, /PlanUpgradeRequiredModal/);
+  const submitStart = createSource.indexOf("const onSubmit");
+  const createSubmit = createSource.slice(
+    submitStart,
+    createSource.indexOf("fetchPostJson", submitStart),
+  );
+  assert.match(createSubmit, /planUpgradeFromSubscription/);
 });
 
 test("PaymentForm checkout sends size, period and kind", () => {

@@ -1,5 +1,5 @@
 import { ProfileEmptyLessons } from "@/app/lessons/components/ProfileEmptyLessons";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useState } from "react";
 import {
   Button,
   Checkbox,
@@ -23,8 +23,14 @@ import { UserAvatar } from "@/components/UserAvatar";
 import { StudentPasswordReveal } from "../StudentPasswordReveal";
 import { brandModalClassNames } from "@/components/brandUi";
 import { useCatalogWorkspace } from "@/app/school/lib/catalogWorkspace";
-import { parsePlanUpgradeRequired, type TPlanUpgradeRequired } from "../CreateStudentModalForm/planUpgrade";
+import {
+  parsePlanUpgradeRequired,
+  planUpgradeFromSubscription,
+  type TPlanUpgradeRequired,
+} from "../CreateStudentModalForm/planUpgrade";
 import { PlanUpgradeRequiredModal } from "../CreateStudentModalForm/PlanUpgradeRequiredModal";
+import { SibscribeContext } from "@/subscribe/context";
+import type { TSubscriptionBilling } from "@/subscribe/types";
 
 type TProps = {
   hideAddButton?: boolean;
@@ -68,6 +74,9 @@ export const StudentList = (props: TProps) => {
     catalogWorkspace.teacherUserId ||
       catalogWorkspace.workspaceScope === "school",
   );
+  const { subscription } = useContext(SibscribeContext) as {
+    subscription?: TSubscriptionBilling | null;
+  };
   const [chosenStudent, setChosenStudent] = useState(null);
   const router = useRouter();
 
@@ -76,9 +85,25 @@ export const StudentList = (props: TProps) => {
   }, [createIsVisible, deleteIsVisible, archiveConfirmVisible, getStudents]);
 
   const onPressCreateGroup = useCallback((student) => {
+    if (!student?.id) {
+      const upgrade = planUpgradeFromSubscription(subscription, {
+        isSchool: catalogWorkspace.workspaceScope === "school",
+        liveCountFallback:
+          !showArchived && Array.isArray(students) ? students.length : null,
+      });
+      if (upgrade) {
+        setUpgradeRequired(upgrade);
+        return;
+      }
+    }
     setChosenStudent(student || {});
     setCreateIsVisible(true);
-  }, []);
+  }, [
+    catalogWorkspace.workspaceScope,
+    showArchived,
+    students,
+    subscription,
+  ]);
 
   const onSuccessCreate = useCallback(() => {
     setCreateIsVisible(false);

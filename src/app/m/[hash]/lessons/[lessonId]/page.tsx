@@ -1,9 +1,17 @@
 "use client";
 
 import { fetchGet, fetchPostJson } from "@/api";
+import { LessonDictionaryButton } from "@/app/dictionary/components/DictionaryButtons";
+import { DictionarySelectionWidget } from "@/app/dictionary/components/DictionarySelectionWidget";
+import {
+  LessonDictionaryHandle,
+  LessonDictionaryLayer,
+} from "@/app/dictionary/components/LessonDictionaryLayer";
 import { ExList } from "@/app/editor/components/view/ExList";
 import { getImageUrl } from "@/app/editor/helpers";
+import { EditorLessonIdProvider } from "@/app/editor/hooks/useEditorLessonId";
 import { useExList } from "@/app/editor/hooks/useExList";
+import { LessonFloatingTools } from "@/app/lessons/components/LessonFloatingTools";
 import { useLessons } from "@/app/lessons/hooks/useLessons";
 import { MarathonCover } from "@/app/marathons/components/MarathonCover";
 import { marathonApi } from "@/app/marathons/lib/apiPaths";
@@ -24,7 +32,7 @@ import { parseRouteId, parseRouteIdNumber } from "@/utils/parseRouteId";
 import { Button } from "@nextui-org/react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import Zoom from "react-medium-image-zoom";
 import "react-medium-image-zoom/dist/styles.css";
@@ -41,8 +49,15 @@ export default function MarathonLessonPlayerPage() {
   const router = useRouter();
   const { profile, authIsLoading } = useContext(AuthContext);
   const sessionHash = readMarathonHash(profile as { marathonHash?: string });
+  const loggedIntoThis =
+    Boolean(profile?.isStudent) &&
+    isMarathonSessionProfile(profile) &&
+    sessionHash === hash &&
+    Boolean(hash);
   const { lesson, getLesson } = useLessons();
   const { exList, getExList } = useExList(lessonIdNum ?? undefined);
+  const dictionaryRef = useRef<LessonDictionaryHandle>(null);
+  const playableCopyId = lessonIdNum ?? undefined;
   const [locked, setLocked] = useState(false);
   const [lockReason, setLockReason] = useState("");
   const [marathonLessonId, setMarathonLessonId] = useState(0);
@@ -57,14 +72,18 @@ export default function MarathonLessonPlayerPage() {
 
   useEffect(() => {
     if (authIsLoading) return;
-    if (
-      !profile?.isStudent ||
-      !isMarathonSessionProfile(profile) ||
-      sessionHash !== hash
-    ) {
+    if (!loggedIntoThis) {
       router.replace(marathonCabinetPath(hash));
     }
-  }, [authIsLoading, hash, profile, profile?.isStudent, router, sessionHash]);
+  }, [authIsLoading, hash, loggedIntoThis, router]);
+
+  const handleAddWordSelection = useCallback((selection: string) => {
+    dictionaryRef.current?.openAddWord(selection);
+  }, []);
+
+  const handleOpenDictionary = useCallback(() => {
+    dictionaryRef.current?.openDictionary();
+  }, []);
 
   useEffect(() => {
     if (!hash || !lessonIdNum) return;
@@ -219,20 +238,28 @@ export default function MarathonLessonPlayerPage() {
               </Zoom>
             </div>
           )}
-          <ExList
-            list={exList}
-            isView
-            activeStudentId={Number(profile?.studentId || 0)}
-            is2easy={lesson?.user_id === 1}
-            isAdmin={false}
-            isPresentationMode={false}
-            onPressCreate={VIEW_NOOP}
-            onSuccessCreate={VIEW_NOOP}
-            onPressDelete={VIEW_NOOP}
-            onPressEdit={VIEW_NOOP}
-            changeSortIndex={VIEW_ASYNC_NOOP}
-            onChangeIsVisible={VIEW_NOOP}
-          />
+          <EditorLessonIdProvider lessonId={lessonIdNum ?? lessonId}>
+            <ExList
+              list={exList}
+              isView
+              activeStudentId={Number(profile?.studentId || 0)}
+              is2easy={lesson?.user_id === 1}
+              isAdmin={false}
+              isPresentationMode={false}
+              onPressCreate={VIEW_NOOP}
+              onSuccessCreate={VIEW_NOOP}
+              onPressDelete={VIEW_NOOP}
+              onPressEdit={VIEW_NOOP}
+              changeSortIndex={VIEW_ASYNC_NOOP}
+              onChangeIsVisible={VIEW_NOOP}
+            />
+          </EditorLessonIdProvider>
+          {loggedIntoThis && (
+            <DictionarySelectionWidget
+              wrapperId="lessonContentWrapper"
+              onAddSelection={handleAddWordSelection}
+            />
+          )}
           <div className="mt-8 flex flex-col items-center gap-3">
             {completed && (
               <p className="text-sm text-default-500">
@@ -275,8 +302,22 @@ export default function MarathonLessonPlayerPage() {
             )}
           </div>
         </div>
+        {loggedIntoThis && (
+          <div className="relative">
+            <LessonFloatingTools>
+              <LessonDictionaryButton onClick={handleOpenDictionary} />
+            </LessonFloatingTools>
+          </div>
+        )}
         <div className="h-16" />
       </ContentWrapper>
+      {loggedIntoThis && playableCopyId ? (
+        <LessonDictionaryLayer
+          ref={dictionaryRef}
+          lessonId={playableCopyId}
+          source={{ kind: "marathon", hash }}
+        />
+      ) : null}
     </main>
   );
 }

@@ -3,6 +3,7 @@
 import { fetchGet, fetchPostJson } from "@/api";
 import { AuthContext } from "@/auth";
 import { writeToLocalStorage } from "@/auth/utils";
+import { DictionaryModal } from "@/app/dictionary/components/DictionaryModal";
 import { MarathonCover } from "@/app/marathons/components/MarathonCover";
 import { marathonApi } from "@/app/marathons/lib/apiPaths";
 import { marathonLessonPath } from "@/app/marathons/lib/paths";
@@ -66,6 +67,7 @@ export default function MarathonPublicPage() {
     keyof typeof JOIN_MESSAGE_DEFAULTS | null
   >(null);
   const [busy, setBusy] = useState(false);
+  const [dictionaryOpen, setDictionaryOpen] = useState(false);
 
   const publicQuery = useQuery({
     queryKey: ["marathon-public", hash],
@@ -382,11 +384,19 @@ export default function MarathonPublicPage() {
             )}
           </div>
         )}
-        <div className="flex justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <Button color="primary" onPress={() => setDictionaryOpen(true)}>
+            <T k="dictionary.tab" defaultText="Словарь" />
+          </Button>
           <Button variant="light" onPress={logout}>
             <T k="auth.logout" defaultText="Выйти" />
           </Button>
         </div>
+        <DictionaryModal
+          isOpen={dictionaryOpen}
+          onClose={() => setDictionaryOpen(false)}
+          source={{ kind: "marathon", hash }}
+        />
       </CatalogPageShell>
     );
   }

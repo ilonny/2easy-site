@@ -494,6 +494,9 @@ export const useMarathonMutations = (id?: number) => {
       });
       const data = await readJson(res);
       checkResponse(data);
+      if (data?.success !== true) {
+        throw new Error(data?.message || "Не удалось проверить урок");
+      }
       return data;
     },
     onSuccess: invalidate,

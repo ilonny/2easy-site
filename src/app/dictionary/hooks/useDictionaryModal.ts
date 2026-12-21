@@ -3,25 +3,48 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
 import i18n from "@/i18n/config";
-import { DictionaryTab } from "../types";
+import { DictionaryTab, TDictionarySource } from "../types";
 import { groupByLanguagePair } from "../utils/groupByLanguagePair";
 import { DICTIONARY_SEARCH_DEBOUNCE_MS } from "../constants";
 import { useLanguages } from "./useLanguages";
 import { useDictionary } from "./useDictionary";
+import {
+  dictionarySourceIdentity,
+  dictionarySourceKey,
+  isDictionarySourceReady,
+  resolveDictionarySource,
+} from "../utils/dictionaryTransport";
 
 type TParams = {
   isOpen: boolean;
-  studentId: number;
+  studentId?: number;
+  source?: TDictionarySource;
   initialLessonId?: number;
 };
 
 export const useDictionaryModal = ({
   isOpen,
   studentId,
+  source: sourceInput,
   initialLessonId,
 }: TParams) => {
+  const dictionaryInput = sourceInput ?? studentId ?? 0;
+  const { sourceKind, sourceStudentId, sourceHash } =
+    dictionarySourceIdentity(dictionaryInput);
+  const source = useMemo(
+    () =>
+      resolveDictionarySource(
+        sourceKind === "marathon"
+          ? { kind: "marathon", hash: sourceHash }
+          : sourceStudentId,
+      ),
+    [sourceHash, sourceKind, sourceStudentId],
+  );
+  const sourceKey = dictionarySourceKey(source);
+  const sourceReady = isDictionarySourceReady(source);
+
   const { items, isLoading, getDictionary, updateLearned, deleteWords } =
-    useDictionary(studentId);
+    useDictionary(source ?? 0);
   const { languages, getLanguages } = useLanguages();
 
   const [activeTab, setActiveTab] = useState<DictionaryTab>("unlearned");
@@ -49,7 +72,7 @@ export const useDictionaryModal = ({
   );
 
   const fetchList = useCallback(() => {
-    if (!studentId) {
+    if (!sourceReady) {
       return Promise.resolve();
     }
 
@@ -60,7 +83,13 @@ export const useDictionaryModal = ({
       isLearned: activeTab === "learned",
       lessonId: isTraining ? undefined : lessonFilterId,
     });
-  }, [activeTab, debouncedSearch, getDictionary, lessonFilterId, studentId]);
+  }, [
+    activeTab,
+    debouncedSearch,
+    getDictionary,
+    lessonFilterId,
+    sourceReady,
+  ]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -87,13 +116,21 @@ export const useDictionaryModal = ({
   }, [searchInput]);
 
   useEffect(() => {
-    if (!isOpen || !studentId) {
+    if (!isOpen || !sourceReady) {
       return;
     }
 
     fetchList();
     setSelectedIds([]);
-  }, [isOpen, studentId, activeTab, lessonFilterId, debouncedSearch, fetchList]);
+  }, [
+    isOpen,
+    sourceKey,
+    sourceReady,
+    activeTab,
+    lessonFilterId,
+    debouncedSearch,
+    fetchList,
+  ]);
 
   const groupedItems = useMemo(
     () => groupByLanguagePair(items, getLanguageName),
@@ -177,6 +214,8 @@ export const useDictionaryModal = ({
   return {
     items,
     isLoading,
+    source,
+    sourceKey,
     activeTab,
     setActiveTab,
     searchInput,

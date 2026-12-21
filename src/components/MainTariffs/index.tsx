@@ -245,21 +245,45 @@ export const MainTariffs = ({
   const seats = readSeatSnapshot(subscription);
   const currentPeriod = periodFromTypeId(subscription?.subscribe_type_id);
   const planSize = sizeChoice ?? (seats.isPaid ? seats.planSize : "s");
-  const periodType = periodChoice ?? (seats.isPaid ? currentPeriod : "month");
+  const selectedPeriod =
+    periodChoice ?? (seats.isPaid ? currentPeriod : "month");
+  const periodType =
+    seats.isPaid && isShorterPeriod(selectedPeriod, currentPeriod)
+      ? currentPeriod
+      : selectedPeriod;
+  const upgradeToKey = seats.upgradeTo.join(",");
+  const upgradeQueryHandled = useRef(false);
+
+  const closePayment = () => {
+    setPaymentOpened(false);
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("upgrade")) return;
+    url.searchParams.delete("upgrade");
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${url.pathname}${url.search}${url.hash}`,
+    );
+  };
 
   useEffect(() => {
     if (typeof window === "undefined" || !seats.isPaid) return;
+    if (upgradeQueryHandled.current) return;
     const upgrade = new URLSearchParams(window.location.search).get("upgrade");
     if (!upgrade) return;
     const nextSize =
-      upgrade === "m" || upgrade === "l" ? upgrade : seats.upgradeTo[0];
-    if (!nextSize) return;
+      upgrade === "m" || upgrade === "l"
+        ? upgrade
+        : (upgradeToKey.split(",")[0] as TPlanSize | undefined);
+    if (nextSize !== "s" && nextSize !== "m" && nextSize !== "l") return;
+    upgradeQueryHandled.current = true;
     setSizeChoice(nextSize);
     setCheckoutSize(nextSize);
     setCheckoutKind("plan_upgrade");
     setCheckoutPeriod(resolveUpgradePeriod(currentPeriod, periodType));
     setPaymentOpened(true);
-  }, [currentPeriod, periodType, seats.isPaid, seats.upgradeTo]);
+  }, [currentPeriod, periodType, seats.isPaid, upgradeToKey]);
 
   if (access === "student") return null;
 
@@ -322,14 +346,20 @@ export const MainTariffs = ({
                 itemPrice,
                 getPlanOldPrice(planSize, item.type),
               );
+              const periodLocked =
+                isPaid && isShorterPeriod(item.type, currentPeriod);
               return (
                 <button
                   key={item.type}
                   type="button"
-                  onClick={() => setPeriodChoice(item.type)}
+                  disabled={periodLocked}
+                  onClick={() => {
+                    if (periodLocked) return;
+                    setPeriodChoice(item.type);
+                  }}
                   className={`flex h-[38px] items-center gap-[5px] whitespace-nowrap rounded-lg px-2.5 text-xs font-bold leading-none tracking-brand text-brand-black transition-colors lg:gap-2.5 lg:rounded-xl lg:text-sm ${
                     item.type === periodType ? "bg-white" : "hover:bg-white/60"
-                  }`}
+                  } ${periodLocked ? "cursor-not-allowed opacity-40 hover:bg-transparent" : ""}`}
                 >
                   <T k={item.labelKey} />
                   {itemDiscount > 0 && (
@@ -344,7 +374,7 @@ export const MainTariffs = ({
             })}
           </div>
         </div>
-        {isPaid && isShorterPeriod(periodType, currentPeriod) ? (
+        {isPaid && isShorterPeriod("month", currentPeriod) ? (
           <p className="mx-auto max-w-[640px] text-center text-sm font-bold tracking-brand text-brand-grayFont">
             <T
               k="tariffs.upgradeKeepsPeriod"
@@ -458,7 +488,7 @@ export const MainTariffs = ({
       <Modal
         size="lg"
         isOpen={paymentOpened}
-        onClose={() => setPaymentOpened(false)}
+        onClose={closePayment}
         scrollBehavior="inside"
       >
         <ModalContent>
