@@ -28,7 +28,11 @@ export const usePromocode = () => {
     useState<TPromocodeErrorReason>();
 
   const checkPromo = useCallback(
-    async (promocode: string, type: "month" | "year" | "3month") => {
+    async (
+      promocode: string,
+      type: "month" | "year" | "3month",
+      size?: string,
+    ) => {
       setPromocodeStatus("loading");
       setPromocodeErrorReason(undefined);
       try {
@@ -38,6 +42,8 @@ export const usePromocode = () => {
           data: {
             promocode: promocode.trim().toLowerCase(),
             type,
+            period: type,
+            size: size || "s",
           },
         });
         const json = await res.json();
@@ -50,7 +56,7 @@ export const usePromocode = () => {
         setPromocodeStatus("error");
         setPromocodeValue(0);
         setPromocodeErrorReason(mapPromocodeReason(json?.reason));
-      } catch (_e) {
+      } catch {
         setPromocodeStatus("error");
         setPromocodeErrorReason("invalid");
       }

@@ -13,6 +13,14 @@ import { UserAvatar } from "@/components/UserAvatar";
 import { useCheckSubscription } from "@/app/subscription/helpers";
 import { headerControlHeightClassName } from "@/components/Header/styles";
 import { schoolHomePath } from "@/app/school/lib/schoolTab";
+import {
+  isMarathonSessionProfile,
+  marathonCabinetPath,
+} from "@/app/marathons/lib/paths";
+import {
+  clearMarathonSession,
+  readMarathonHash,
+} from "@/app/m/lib/session";
 
 type TProps = {
   isStudent?: boolean;
@@ -71,47 +79,71 @@ export const HeaderProfile = (props: TProps) => {
     });
     writeToLocalStorage("token", "");
     writeToLocalStorage("profile", "");
+    const marathonHash = isMarathonSessionProfile(profile)
+      ? readMarathonHash(profile)
+      : "";
+    clearMarathonSession();
     setProfile?.({});
-    router.replace("/");
+    router.replace(marathonHash ? marathonCabinetPath(marathonHash) : "/");
+  };
+
+  const marathonHash = isMarathonSessionProfile(profile)
+    ? readMarathonHash(profile)
+    : "";
+
+  const studentCabinetItem: TMenuItem = {
+    key: "cabinet",
+    content: (
+      <>
+        <span className="header-secondary-btn-text block">{profile?.name}</span>
+        {!!(profile?.email || profile?.login) && (
+          <span className="block text-sm text-default-500">
+            {profile.email || profile.login}
+          </span>
+        )}
+      </>
+    ),
+    onSelect: () => {
+      if (marathonHash) {
+        router.push(marathonCabinetPath(marathonHash));
+        return;
+      }
+      if (profile?.studentId != null) {
+        router.push(`/student-account/${profile.studentId}`);
+      }
+    },
   };
 
   const items: TMenuItem[] = isStudent
-    ? [
-        {
-          key: "cabinet",
-          content: (
-            <>
-              <span className="header-secondary-btn-text block">{profile?.name}</span>
-              {!!(profile?.email || profile?.login) && (
-                <span className="block text-sm text-default-500">
-                  {profile.email || profile.login}
-                </span>
-              )}
-            </>
-          ),
-          onSelect: () => {
-            if (profile?.studentId != null) {
-              router.push(`/student-account/${profile.studentId}`);
-            }
+    ? marathonHash
+      ? [
+          studentCabinetItem,
+          { key: "logout", content: <T k="auth.logout" />, onSelect: logout },
+        ]
+      : [
+          studentCabinetItem,
+          {
+            key: "schedule",
+            content: <T k="headerMenu.schedule" />,
+            onSelect: () => router.push("/schedule"),
           },
-        },
-        {
-          key: "schedule",
-          content: <T k="headerMenu.schedule" />,
-          onSelect: () => router.push("/schedule"),
-        },
-        {
-          key: "profile",
-          content: <T k="profile.personalData" />,
-          onSelect: () => router.push("/profile"),
-        },
-        { key: "logout", content: <T k="auth.logout" />, onSelect: logout },
-      ]
+          {
+            key: "profile",
+            content: <T k="profile.personalData" />,
+            onSelect: () => router.push("/profile"),
+          },
+          { key: "logout", content: <T k="auth.logout" />, onSelect: logout },
+        ]
     : [
         {
           key: "lessons",
           content: <T k="profile.lessonsAndCourses" />,
           onSelect: () => router.push("/lesson_plans"),
+        },
+        {
+          key: "marathons",
+          content: <T k="headerMenu.marathons" defaultText="Марафоны" />,
+          onSelect: () => router.push("/marathons"),
         },
         {
           key: "schedule",

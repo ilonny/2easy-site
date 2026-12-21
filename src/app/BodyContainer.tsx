@@ -15,6 +15,11 @@ import Image from "next/image";
 import { T } from "@/i18n/T";
 import { OVERLAY_ABOVE_HEADER_Z_CLASS } from "@/constants/uiLayers";
 import { fetchPostJson } from "@/api";
+import {
+  isMarathonPublicPath,
+  isMarathonSessionProfile,
+} from "@/app/marathons/lib/paths";
+import { readMarathonHash } from "@/app/m/lib/session";
 
 /** Dismissed ProgressMe/Edvibe transfer hint. Separate from the old survey key. */
 const PM_TRANSFER_HINT_KEY = "pmTransferHintDismissed";
@@ -107,20 +112,33 @@ export const BodyContainer: FC<any> = ({ children }) => {
   const showHints = showTransferHint || showPrizeHint;
 
   useEffect(() => {
+    const path = pathname || window?.location?.pathname || "";
+    const marathonSession = isMarathonSessionProfile(profile);
+    const marathonHash = readMarathonHash(profile);
+    // Marathon shadow session stays in /m/{hash}; leftover localStorage is ignored.
+    if (profile?.isStudent && marathonSession) {
+      if (marathonHash && !isMarathonPublicPath(path)) {
+        router.push(`/m/${marathonHash}`);
+      }
+      return;
+    }
+    if (isMarathonPublicPath(path)) {
+      return;
+    }
     // Логика перенаправления для студентов
     if (
       profile?.isStudent &&
-      !window?.location?.pathname?.includes("/lessons/") &&
-      !window?.location?.pathname?.includes("/login") &&
-      !window?.location?.pathname?.includes("/taboo") &&
-      !window?.location?.pathname?.includes("course") &&
-      !window?.location?.pathname?.includes("student-account") &&
-      !window?.location?.pathname?.includes("/schedule") &&
-      !window?.location?.pathname?.includes("/board")
+      !path.includes("/lessons/") &&
+      !path.includes("/login") &&
+      !path.includes("/taboo") &&
+      !path.includes("course") &&
+      !path.includes("student-account") &&
+      !path.includes("/schedule") &&
+      !path.includes("/board")
     ) {
-      router.push(`/student-account/${profile.studentId}`);
+      router.push(`/student-account/${profile?.studentId}`);
     }
-  }, [profile?.isStudent, profile.studentId, router]);
+  }, [pathname, profile, profile?.isStudent, profile?.studentId, router]);
 
   return (
     <>

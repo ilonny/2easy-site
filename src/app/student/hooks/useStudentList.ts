@@ -1,4 +1,5 @@
 import { checkResponse, fetchGet, fetchPostJson } from "@/api";
+import { parsePlanUpgradeRequired } from "@/app/student/components/CreateStudentModalForm/planUpgrade";
 import { getTokenFromLocalStorage } from "@/auth/utils";
 import { useCallback, useMemo, useState } from "react";
 import {
@@ -74,6 +75,9 @@ export const useStudentList = (
         ...fetchWorkspace,
       });
       const student = await res?.json();
+      if (!is_archived && parsePlanUpgradeRequired(student)) {
+        return student;
+      }
       checkResponse(student);
       return student;
     },

@@ -2,6 +2,7 @@
 import { checkResponse, fetchGet } from "@/api";
 import { AuthContext } from "@/auth";
 import { subscriptionFromSchoolMemberships } from "@/subscribe/schoolSubscription";
+import { normalizePlanSize } from "@/subscribe/components/SubscribeTariffs/tariffs";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 
@@ -67,6 +68,10 @@ export const SibscribeContextProvider = ({
       data = { ...data, hasPersonalSubscription: personalActive };
     }
     if (data) {
+      data = {
+        ...data,
+        plan_size: normalizePlanSize(data.plan_size ?? data.planSize),
+      };
       setSubscription(data);
       if (data?.profile?.login) {
         setProfile?.(data?.profile);

@@ -15,6 +15,7 @@ import { Logo } from "../Logo";
 import { T } from "@/i18n/T";
 import { BOARD_LESSON_PAGE_LEGACY_PATH_PREFIX, BOARD_LESSON_PAGE_PATH_PREFIX } from "@/app/board/constants";
 import { useUserAccess } from "@/app/subscription/helpers";
+import { isMarathonPublicPath } from "@/app/marathons/lib/paths";
 import { headerCtaClassName, headerGhostLinkClassName } from "./styles";
 
 const burgerBarClassName =
@@ -138,6 +139,7 @@ export const Header = () => {
   }
 
   const isGuest = !authIsLoading && !profile?.name;
+  const isMarathonJoin = isMarathonPublicPath(pathname);
 
   return (
     <header
@@ -165,7 +167,7 @@ export const Header = () => {
         >
           <div className="hidden items-center gap-3 lg:flex">
             <LanguageSwitcher variant="brand" />
-            {isGuest && (
+            {isGuest && !isMarathonJoin && (
               <Link
                 href="/login?role=student"
                 className={`${headerGhostLinkClassName} text-brand-violet`}
@@ -193,6 +195,10 @@ export const Header = () => {
                 <Skeleton className="h-10 w-24 rounded-[14px]" />
                 <Skeleton className="h-10 w-10 rounded-full" />
               </div>
+            ) : isGuest && isMarathonJoin ? (
+              <p className="text-sm font-medium text-brand-grayFont">
+                <T k="marathons.joinHeader" defaultText="Вход в марафон" />
+              </p>
             ) : isGuest ? (
               <>
                 <Link

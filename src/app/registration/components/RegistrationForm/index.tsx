@@ -1,5 +1,6 @@
 "use client";
 import { fetchPostJson } from "@/api";
+import { clearMarathonSession } from "@/app/m/lib/session";
 import {
   EyeFilledIcon,
   EyeSlashFilledIcon,
@@ -110,6 +111,7 @@ export const RegistrationForm = ({ onSuccess }: TRegistrationFormProps = {}) => 
           setResponseError(res.message);
         }
         if (res.token) {
+          clearMarathonSession();
           writeToLocalStorage("token", res.token);
           writeToLocalStorage("profile", JSON.stringify(res));
           writeToLocalStorage("success_registration_completed", "1");

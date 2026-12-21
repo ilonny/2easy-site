@@ -10,7 +10,14 @@ import { T } from "@/i18n/T";
 import { checkResponse, fetchGet, fetchPostJson } from "@/api";
 import { useTeacherPlan } from "@/app/subscription/helpers";
 import { Select, SelectItem } from "@nextui-org/react";
-import { TariffsPanel } from "@/app/school/components/TariffsPanel";
+import {
+  TariffsPanel,
+  type SchoolMarathonAddon,
+} from "@/app/school/components/TariffsPanel";
+import {
+  SCHOOL_MARATHON_ADDONS,
+  SCHOOL_MARATHON_POOL,
+} from "@/subscribe/components/SubscribeTariffs/tariffs";
 import type {
   SchoolInfo,
   SchoolSubscription,
@@ -24,6 +31,29 @@ type SchoolSubscriptionData = {
   studentCount: number;
   tiers: SchoolTier[];
   canPay: boolean;
+  marathonCount: number | null;
+  marathonLimit: number;
+  marathonAddons: SchoolMarathonAddon[];
+};
+
+const readSchoolMarathonAddons = (data: Record<string, unknown>) => {
+  const raw =
+    data.marathonAddons ||
+    data.marathon_addons ||
+    data.addonOffers ||
+    data.addon_offers;
+  if (!Array.isArray(raw) || !raw.length) {
+    return SCHOOL_MARATHON_ADDONS.map((item) => ({ ...item }));
+  }
+  return raw
+    .map((item) => {
+      const row = item as Record<string, unknown>;
+      return {
+        seats: Number(row.seats ?? row.addon_seats ?? row.extra) || 0,
+        amount: Number(row.amount ?? row.price) || 0,
+      };
+    })
+    .filter((item) => item.seats > 0 && item.amount > 0);
 };
 
 type PersonalSubscription = {
@@ -127,11 +157,25 @@ export default function SubscriptionPage() {
       });
       const data = await res.json();
       if (data?.success) {
+        const paidTier = String(data.subscription?.tier || "")
+          .trim()
+          .toUpperCase();
+        const paidSchool = ["S", "M", "L", "XL"].includes(paidTier);
         setSchoolSubscription({
           subscription: data.subscription || null,
           studentCount: Number(data.student_count) || 0,
           tiers: data.tiers || [],
           canPay: Boolean(data.canPay),
+          marathonCount:
+            data.marathonCount ?? data.marathon_count ?? data.marathon_pool_used ?? null,
+          marathonLimit:
+            Number(
+              data.marathonLimit ??
+                data.marathon_limit ??
+                data.marathonPool ??
+                data.marathon_pool,
+            ) || (paidSchool ? SCHOOL_MARATHON_POOL : 0),
+          marathonAddons: readSchoolMarathonAddons(data),
         });
       } else {
         checkResponse(data, Boolean(data?.needSubscription), true);
@@ -162,6 +206,44 @@ export default function SubscriptionPage() {
         data: { tier, email, phone },
       });
       const data = await res.json();
+      if (!data?.success) checkResponse(data, false, true);
+      return data;
+    },
+    [],
+  );
+
+  const createSchoolMarathonAddon = useCallback(
+    async (
+      schoolId: number,
+      seats: number,
+      email?: string,
+      phone?: string,
+    ) => {
+      const payload = {
+        kind: "school_marathon_addon",
+        addon_seats: seats,
+        seats,
+        email,
+        phone,
+      };
+      const primary = await fetchPostJson({
+        path: `/school/${schoolId}/payment/create`,
+        isSecure: true,
+        workspaceScope: "school",
+        schoolId,
+        data: payload,
+      });
+      let data = await primary.json();
+      if (!data?.success && (primary.status === 404 || primary.status === 400)) {
+        const fallback = await fetchPostJson({
+          path: `/school/${schoolId}/marathon-addon`,
+          isSecure: true,
+          workspaceScope: "school",
+          schoolId,
+          data: payload,
+        });
+        data = await fallback.json();
+      }
       if (!data?.success) checkResponse(data, false, true);
       return data;
     },
@@ -262,7 +344,11 @@ export default function SubscriptionPage() {
                 tiers={schoolSubscription.tiers}
                 subscription={schoolSubscription.subscription}
                 studentCount={schoolSubscription.studentCount}
+                marathonCount={schoolSubscription.marathonCount}
+                marathonLimit={schoolSubscription.marathonLimit}
+                marathonAddons={schoolSubscription.marathonAddons}
                 createSchoolPayment={createSchoolPayment}
+                createSchoolMarathonAddon={createSchoolMarathonAddon}
                 onPaid={() => {
                   void loadSchoolSubscription(selectedSchoolId);
                 }}

@@ -23,6 +23,8 @@ import { UserAvatar } from "@/components/UserAvatar";
 import { StudentPasswordReveal } from "../StudentPasswordReveal";
 import { brandModalClassNames } from "@/components/brandUi";
 import { useCatalogWorkspace } from "@/app/school/lib/catalogWorkspace";
+import { parsePlanUpgradeRequired, type TPlanUpgradeRequired } from "../CreateStudentModalForm/planUpgrade";
+import { PlanUpgradeRequiredModal } from "../CreateStudentModalForm/PlanUpgradeRequiredModal";
 
 type TProps = {
   hideAddButton?: boolean;
@@ -55,6 +57,8 @@ export const StudentList = (props: TProps) => {
   const [deleteIsVisible, setDeleteIsVisible] = useState(false);
   const [archiveConfirmVisible, setArchiveConfirmVisible] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
+  const [upgradeRequired, setUpgradeRequired] =
+    useState<TPlanUpgradeRequired | null>(null);
   const { students, getStudents, deleteStudent, setStudentArchived } =
     useStudentList(studentsList, {
       archived: showArchiveToggle ? showArchived : false,
@@ -373,9 +377,16 @@ export const StudentList = (props: TProps) => {
               color="primary"
               onClick={() => {
                 setStudentArchived(chosenStudent.id, !showArchived).then(
-                  () => {
+                  (result) => {
+                    const upgrade = showArchived
+                      ? parsePlanUpgradeRequired(result)
+                      : null;
                     setArchiveConfirmVisible(false);
                     setChosenStudent(null);
+                    if (upgrade) {
+                      setUpgradeRequired(upgrade);
+                      return;
+                    }
                     getStudents();
                     if (onSuccessDeleteCallback) {
                       onSuccessDeleteCallback();
@@ -393,6 +404,10 @@ export const StudentList = (props: TProps) => {
           </ModalBody>
         </ModalContent>
       </Modal>
+      <PlanUpgradeRequiredModal
+        payload={upgradeRequired}
+        onClose={() => setUpgradeRequired(null)}
+      />
     </>
   );
 };

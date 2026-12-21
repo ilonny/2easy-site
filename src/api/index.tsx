@@ -4,6 +4,7 @@ import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getTokenFromLocalStorage } from "@/auth/utils";
 import { toast } from "react-toastify";
+import { unauthorizedRedirectPath } from "@/app/marathons/lib/paths";
 
 export const ApiProvider = ({ children }) => {
   const [client] = useState(
@@ -216,8 +217,11 @@ export const checkResponse = (
   skipToast?: boolean,
   skipNeedSubscription?: boolean,
 ) => {
-  if (res?.status === 401 && window.location.pathname !== "/login") {
-    window.location.pathname = "/login";
+  if (res?.status === 401) {
+    const nextPath = unauthorizedRedirectPath(window.location.pathname);
+    if (nextPath) {
+      window.location.pathname = nextPath;
+    }
     return;
   }
   if (skipToast) {

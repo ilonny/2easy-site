@@ -7,7 +7,7 @@ import {
   ModalContent,
   ModalHeader,
 } from "@nextui-org/react";
-import { FC, useCallback } from "react";
+import { FC, useCallback, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { T } from "@/i18n/T";
 import i18n from "@/i18n/config";
@@ -19,6 +19,8 @@ import {
   brandPrimaryBtnClassName,
 } from "@/components/brandUi";
 import { nestedOverlayModalClassNames } from "@/constants/uiLayers";
+import { parsePlanUpgradeRequired, type TPlanUpgradeRequired } from "./planUpgrade";
+import { PlanUpgradeRequiredModal } from "./PlanUpgradeRequiredModal";
 
 type TProps = {
   isVisible: boolean;
@@ -47,6 +49,8 @@ export const CreateStudentModalForm: FC<TProps> = ({
   } = useForm<TFieldList>({
     defaultValues: chosenStudent ? chosenStudent : {},
   });
+  const [upgradeRequired, setUpgradeRequired] =
+    useState<TPlanUpgradeRequired | null>(null);
 
   const onSubmit = useCallback(
     async (_data) => {
@@ -66,15 +70,22 @@ export const CreateStudentModalForm: FC<TProps> = ({
         }
         onSuccess();
       } else {
+        const upgrade = !_data?.id ? parsePlanUpgradeRequired(lesson) : null;
+        if (upgrade) {
+          setIsVisible(false);
+          setUpgradeRequired(upgrade);
+          return;
+        }
         checkResponse(lesson);
       }
     },
-    [onSuccess]
+    [onSuccess, setIsVisible]
   );
 
   const title = watch("name");
 
   return (
+    <>
     <Modal
       size="xl"
       isOpen={isVisible}
@@ -168,5 +179,10 @@ export const CreateStudentModalForm: FC<TProps> = ({
         </ModalBody>
       </ModalContent>
     </Modal>
+    <PlanUpgradeRequiredModal
+      payload={upgradeRequired}
+      onClose={() => setUpgradeRequired(null)}
+    />
+    </>
   );
 };

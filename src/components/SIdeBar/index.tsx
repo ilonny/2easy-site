@@ -10,6 +10,8 @@ import { useOpenCreateLesson } from "../HeaderProfile";
 import { T } from "@/i18n/T";
 import { TUserAccess, useTeacherPlan } from "@/app/subscription/helpers";
 import { schoolHomePath } from "@/app/school/lib/schoolTab";
+import { usePathname } from "next/navigation";
+import { isMarathonPublicPath } from "@/app/marathons/lib/paths";
 
 type TProps = {
   isOpened: boolean;
@@ -26,6 +28,8 @@ export const SideBar: FC<TProps> = ({ isOpened, onClose, access }) => {
   const [shown, setShown] = useState(false);
   const openCreateLesson = useOpenCreateLesson();
   const { schoolOnly } = useTeacherPlan();
+  const pathname = usePathname();
+  const isMarathonJoin = isMarathonPublicPath(pathname);
 
   useEffect(() => {
     setMounted(true);
@@ -81,7 +85,12 @@ export const SideBar: FC<TProps> = ({ isOpened, onClose, access }) => {
           }`}
         >
           <LanguageSwitcher variant="brandMenu" />
-          {access === "guest" && (
+          {access === "guest" && isMarathonJoin && (
+            <p className="px-1 text-sm font-medium text-brand-grayFont">
+              <T k="marathons.joinHeader" defaultText="Вход в марафон" />
+            </p>
+          )}
+          {access === "guest" && !isMarathonJoin && (
             <div className="flex w-full flex-col gap-2.5">
               <Link
                 href="/registration"

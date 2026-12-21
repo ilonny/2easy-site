@@ -1,5 +1,6 @@
 "use client";
 import { fetchPostJson } from "@/api";
+import { clearMarathonSession } from "@/app/m/lib/session";
 import { AuthContext } from "@/auth";
 import { writeToLocalStorage } from "@/auth/utils";
 
@@ -92,6 +93,7 @@ export const LoginForm = () => {
           setResponseError(res.message);
         }
         if (res.token) {
+          clearMarathonSession();
           writeToLocalStorage("token", res.token);
           writeToLocalStorage("profile", JSON.stringify(res));
           setProfile(res);

@@ -20,7 +20,9 @@ const legalLinkClassName =
 const isStudentAppPath = (pathname: string) =>
   pathname.startsWith("/student-account") ||
   pathname === "/schedule" ||
-  pathname.startsWith("/profile");
+  pathname.startsWith("/profile") ||
+  pathname === "/m" ||
+  pathname.startsWith("/m/");
 
 export const Footer = () => {
   const pathname = usePathname();
@@ -31,7 +33,10 @@ export const Footer = () => {
   const showMarketingFooter =
     pathname === "/" || pathname === "/get-your-prize";
   const isStudentFooter =
-    Boolean(profile?.isStudent) && isStudentAppPath(pathname);
+    isStudentAppPath(pathname) &&
+    (Boolean(profile?.isStudent) ||
+      pathname === "/m" ||
+      pathname.startsWith("/m/"));
 
   // The page slides up and uncovers the footer pinned to the bottom of the screen.
   // A footer taller than the screen would never show its top, so it is only pinned when it fits.

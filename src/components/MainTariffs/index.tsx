@@ -1,6 +1,6 @@
 "use client";
 
-import { ReactNode, useContext, useRef, useState } from "react";
+import { ReactNode, useContext, useEffect, useRef, useState } from "react";
 import Image, { StaticImageData } from "next/image";
 import Link from "next/link";
 import { Modal, ModalBody, ModalContent, ModalHeader } from "@nextui-org/react";
@@ -10,8 +10,24 @@ import { landingContainerClassName } from "@/constants/layout";
 import { PaymentForm } from "@/payment";
 import { StickerRain } from "@/components/StickerRain";
 import { SibscribeContext } from "@/subscribe/context";
-import { tariffs } from "@/subscribe/components/SubscribeTariffs/tariffs";
-import { TSubscribePeriod } from "@/subscribe/types";
+import {
+  PLAN_LIMITS,
+  PLAN_SIZE_ORDER,
+  TRIAL_LIMITS,
+  getPlanOldPrice,
+  getPlanPrice,
+  isShorterPeriod,
+  periodFromTypeId,
+  planSizeRank,
+  readSeatSnapshot,
+  resolveUpgradePeriod,
+} from "@/subscribe/components/SubscribeTariffs/tariffs";
+import type {
+  TPaymentKind,
+  TPlanSize,
+  TSubscribePeriod,
+  TSubscriptionBilling,
+} from "@/subscribe/types";
 import TickIcon from "@/assets/icons/tick_box_violet.svg";
 import LockIcon from "@/assets/icons/lock_gray.svg";
 import TariffBg from "@/assets/images/tariffs/bg.jpg";
@@ -27,6 +43,12 @@ type TPeriod = {
   payForKey?: string;
   pet: StaticImageData;
   petClassName: string;
+};
+
+type TFeature = {
+  key: string;
+  locked?: boolean;
+  values?: Record<string, number>;
 };
 
 const periods: TPeriod[] = [
@@ -60,21 +82,37 @@ const periods: TPeriod[] = [
   },
 ];
 
-const trialFeatures = [
+const trialFeatures: TFeature[] = [
   { key: "tariffs.featureConstructor" },
   { key: "tariffs.featureTrialLessons" },
   { key: "tariffs.featureGames" },
   { key: "tariffs.featureCards" },
   { key: "tariffs.featureGrammar" },
+  {
+    key: "tariffs.featureLiveStudents",
+    values: { count: TRIAL_LIMITS.live },
+  },
+  {
+    key: "tariffs.featureMarathonParticipants",
+    values: { count: TRIAL_LIMITS.marathon },
+  },
   { key: "tariffs.featureNew", locked: true },
 ];
 
-const fullFeatures = [
+const fullFeaturesFor = (size: TPlanSize): TFeature[] => [
   { key: "tariffs.featureConstructor" },
   { key: "tariffs.featureFullLessons" },
   { key: "tariffs.featureGames" },
   { key: "tariffs.featureCards" },
   { key: "tariffs.featureGrammar" },
+  {
+    key: "tariffs.featureLiveStudents",
+    values: { count: PLAN_LIMITS[size].live },
+  },
+  {
+    key: "tariffs.featureMarathonParticipants",
+    values: { count: PLAN_LIMITS[size].marathon },
+  },
   { key: "tariffs.featureNew" },
 ];
 
@@ -90,7 +128,7 @@ const getDiscount = (price: number, oldPrice?: number) =>
 const buttonClassName =
   "flex h-[45px] w-full items-center justify-center rounded-[14px] bg-brand-violet px-2.5 text-xs font-bold leading-none tracking-brand text-white transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-50 lg:text-sm";
 
-const FeatureList = ({ features }: { features: { key: string; locked?: boolean }[] }) => (
+const FeatureList = ({ features }: { features: TFeature[] }) => (
   <div className="flex flex-col gap-3 lg:gap-3.5">
     {features.map((feature) => (
       <div
@@ -104,6 +142,7 @@ const FeatureList = ({ features }: { features: { key: string; locked?: boolean }
         />
         <T
           k={feature.key}
+          values={feature.values}
           className={feature.locked ? "text-[#9F9FA1]" : "text-brand-black"}
         />
       </div>
@@ -121,7 +160,7 @@ type TCardProps = {
 
 const TariffCard = ({ titleKey, isFull, pet, children, footer }: TCardProps) => (
   <div
-    className={`relative flex flex-col gap-2.5 rounded-[20px] px-2.5 pb-2.5 pt-[15px] md:h-[455px] lg:h-[540px] lg:gap-5 lg:rounded-[30px] lg:pt-5 ${
+    className={`relative flex min-h-[455px] flex-col gap-2.5 rounded-[20px] px-2.5 pb-2.5 pt-[15px] lg:min-h-[580px] lg:gap-5 lg:rounded-[30px] lg:pt-5 ${
       isFull ? "" : "overflow-hidden bg-brand-gray"
     }`}
   >
@@ -156,6 +195,29 @@ const TariffCard = ({ titleKey, isFull, pet, children, footer }: TCardProps) => 
   </div>
 );
 
+const SizeSwitcher = ({
+  size,
+  onChange,
+}: {
+  size: TPlanSize;
+  onChange: (size: TPlanSize) => void;
+}) => (
+  <div className="flex gap-1 rounded-[10px] bg-brand-gray p-2 lg:rounded-[20px]">
+    {PLAN_SIZE_ORDER.map((item) => (
+      <button
+        key={item}
+        type="button"
+        onClick={() => onChange(item)}
+        className={`flex h-[38px] min-w-[52px] items-center justify-center rounded-lg px-3 text-xs font-bold leading-none tracking-brand text-brand-black transition-colors lg:rounded-xl lg:text-sm ${
+          item === size ? "bg-white" : "hover:bg-white/60"
+        }`}
+      >
+        <T k={`tariffs.size${item.toUpperCase()}`} defaultText={item.toUpperCase()} />
+      </button>
+    ))}
+  </div>
+);
+
 type TMainTariffsProps = {
   /** Skip outer landing container — use inside CatalogPageShell. */
   embedded?: boolean;
@@ -168,22 +230,64 @@ export const MainTariffs = ({
 }: TMainTariffsProps = {}) => {
   const access = useUserAccess();
   const { subscription } = useContext(SibscribeContext) as {
-    subscription?: { success?: boolean; subscribe_type_id?: number } | null;
+    subscription?: TSubscriptionBilling | null;
   };
-  const [periodType, setPeriodType] = useState<TSubscribePeriod>("month");
+  const [periodChoice, setPeriodChoice] = useState<TSubscribePeriod | null>(
+    null,
+  );
+  const [sizeChoice, setSizeChoice] = useState<TPlanSize | null>(null);
   const [paymentOpened, setPaymentOpened] = useState(false);
+  const [checkoutSize, setCheckoutSize] = useState<TPlanSize>("s");
+  const [checkoutKind, setCheckoutKind] = useState<TPaymentKind>("subscribe");
+  const [checkoutPeriod, setCheckoutPeriod] =
+    useState<TSubscribePeriod>("month");
   const sectionRef = useRef<HTMLElement>(null);
+  const seats = readSeatSnapshot(subscription);
+  const currentPeriod = periodFromTypeId(subscription?.subscribe_type_id);
+  const planSize = sizeChoice ?? (seats.isPaid ? seats.planSize : "s");
+  const periodType = periodChoice ?? (seats.isPaid ? currentPeriod : "month");
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !seats.isPaid) return;
+    const upgrade = new URLSearchParams(window.location.search).get("upgrade");
+    if (!upgrade) return;
+    const nextSize =
+      upgrade === "m" || upgrade === "l" ? upgrade : seats.upgradeTo[0];
+    if (!nextSize) return;
+    setSizeChoice(nextSize);
+    setCheckoutSize(nextSize);
+    setCheckoutKind("plan_upgrade");
+    setCheckoutPeriod(resolveUpgradePeriod(currentPeriod, periodType));
+    setPaymentOpened(true);
+  }, [currentPeriod, periodType, seats.isPaid, seats.upgradeTo]);
 
   if (access === "student") return null;
 
   const period = periods.find((p) => p.type === periodType) ?? periods[0];
-  const tariff = tariffs.find((t) => t.type === periodType) ?? tariffs[0];
-  const perMonth = Math.round(tariff.price / period.months);
-  const discount = getDiscount(tariff.price, tariff.oldPrice);
-  const isTrial = subscription?.success && subscription?.subscribe_type_id === 1;
-  const isPaid = subscription?.success && subscription?.subscribe_type_id !== 1;
+  const price = getPlanPrice(planSize, periodType);
+  const oldPrice = getPlanOldPrice(planSize, periodType);
+  const perMonth = Math.round(price / period.months);
+  const discount = getDiscount(price, oldPrice);
+  const isTrial = seats.isTrial;
+  const isPaid = seats.isPaid;
+  const isCurrentPaid =
+    isPaid &&
+    planSize === seats.planSize &&
+    !isShorterPeriod(currentPeriod, periodType);
+  const canUpgrade =
+    isPaid &&
+    (planSizeRank(planSize) > planSizeRank(seats.planSize) ||
+      (planSize === seats.planSize &&
+        isShorterPeriod(currentPeriod, periodType)));
 
-  const onPay = () => {
+  const openCheckout = (kind: TPaymentKind) => {
+    setCheckoutSize(planSize);
+    setCheckoutKind(kind);
+    setCheckoutPeriod(
+      kind === "plan_upgrade" && isPaid
+        ? resolveUpgradePeriod(currentPeriod, periodType)
+        : periodType,
+    );
     setPaymentOpened(true);
     (window as unknown as { ym?: (...args: unknown[]) => void }).ym?.(
       103955671,
@@ -192,7 +296,7 @@ export const MainTariffs = ({
     );
   };
 
-  const payLabel = <T k="tariffs.pay" values={{ price: tariff.price }} />;
+  const payLabel = <T k="tariffs.pay" values={{ price }} />;
 
   return (
     <section
@@ -209,34 +313,45 @@ export const MainTariffs = ({
         </h2>
       )}
       <div className="flex flex-col items-center gap-[30px] lg:gap-10">
-        <div className="flex gap-1 rounded-[10px] bg-brand-gray p-2 lg:rounded-[20px]">
-          {periods.map((item) => {
-            const itemTariff = tariffs.find((t) => t.type === item.type);
-            const itemDiscount = getDiscount(
-              itemTariff?.price ?? 0,
-              itemTariff?.oldPrice,
-            );
-            return (
-              <button
-                key={item.type}
-                type="button"
-                onClick={() => setPeriodType(item.type)}
-                className={`flex h-[38px] items-center gap-[5px] whitespace-nowrap rounded-lg px-2.5 text-xs font-bold leading-none tracking-brand text-brand-black transition-colors lg:gap-2.5 lg:rounded-xl lg:text-sm ${
-                  item.type === periodType ? "bg-white" : "hover:bg-white/60"
-                }`}
-              >
-                <T k={item.labelKey} />
-                {itemDiscount > 0 && (
-                  <span
-                    className={`flex h-[22px] items-center rounded-md px-1 text-[10px] text-white lg:rounded-lg lg:text-xs ${item.badgeClassName}`}
-                  >
-                    -{itemDiscount}%
-                  </span>
-                )}
-              </button>
-            );
-          })}
+        <div className="flex flex-col items-center gap-3 lg:flex-row lg:gap-4">
+          <SizeSwitcher size={planSize} onChange={setSizeChoice} />
+          <div className="flex gap-1 rounded-[10px] bg-brand-gray p-2 lg:rounded-[20px]">
+            {periods.map((item) => {
+              const itemPrice = getPlanPrice(planSize, item.type);
+              const itemDiscount = getDiscount(
+                itemPrice,
+                getPlanOldPrice(planSize, item.type),
+              );
+              return (
+                <button
+                  key={item.type}
+                  type="button"
+                  onClick={() => setPeriodChoice(item.type)}
+                  className={`flex h-[38px] items-center gap-[5px] whitespace-nowrap rounded-lg px-2.5 text-xs font-bold leading-none tracking-brand text-brand-black transition-colors lg:gap-2.5 lg:rounded-xl lg:text-sm ${
+                    item.type === periodType ? "bg-white" : "hover:bg-white/60"
+                  }`}
+                >
+                  <T k={item.labelKey} />
+                  {itemDiscount > 0 && (
+                    <span
+                      className={`flex h-[22px] items-center rounded-md px-1 text-[10px] text-white lg:rounded-lg lg:text-xs ${item.badgeClassName}`}
+                    >
+                      -{itemDiscount}%
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
+        {isPaid && isShorterPeriod(periodType, currentPeriod) ? (
+          <p className="mx-auto max-w-[640px] text-center text-sm font-bold tracking-brand text-brand-grayFont">
+            <T
+              k="tariffs.upgradeKeepsPeriod"
+              defaultText="Апгрейд сохраняет текущий период подписки. Более короткий период можно оформить после окончания оплаченного срока."
+            />
+          </p>
+        ) : null}
         <div className="flex w-full flex-col-reverse gap-5 md:grid md:grid-cols-2 lg:grid-cols-[repeat(2,427px)] lg:justify-center">
           <TariffCard
             titleKey="tariffs.trialTitle"
@@ -280,19 +395,38 @@ export const MainTariffs = ({
                 <Link href="/registration" className={buttonClassName}>
                   {payLabel}
                 </Link>
+              ) : canUpgrade ? (
+                <button
+                  type="button"
+                  disabled={access === "loading"}
+                  onClick={() => openCheckout("plan_upgrade")}
+                  className={buttonClassName}
+                >
+                  <T k="tariffs.upgrade" defaultText="Upgrade" />
+                </button>
               ) : (
                 <button
                   type="button"
-                  disabled={access === "loading" || Boolean(isPaid)}
-                  onClick={onPay}
+                  disabled={
+                    access === "loading" || Boolean(isPaid) || isCurrentPaid
+                  }
+                  onClick={() => openCheckout("subscribe")}
                   className={buttonClassName}
                 >
-                  {isPaid ? <T k="tariffs.active" /> : payLabel}
+                  {isPaid ? (
+                    planSizeRank(planSize) < planSizeRank(seats.planSize) ? (
+                      <T k="tariffs.active" />
+                    ) : (
+                      <T k="tariffs.current" />
+                    )
+                  ) : (
+                    payLabel
+                  )}
                 </button>
               )
             }
           >
-            <FeatureList features={fullFeatures} />
+            <FeatureList features={fullFeaturesFor(planSize)} />
             <div className="flex flex-col gap-1.5 font-bold tracking-brand">
               <div className="flex items-center gap-2.5">
                 <T
@@ -307,12 +441,12 @@ export const MainTariffs = ({
                   </span>
                 )}
               </div>
-              {tariff.oldPrice && period.payForKey && (
+              {oldPrice && period.payForKey && (
                 <p className="flex flex-wrap gap-[3px] text-xs lg:text-sm">
-                  <s className="text-brand-violet">{tariff.oldPrice} ₽</s>
+                  <s className="text-brand-violet">{oldPrice} ₽</s>
                   <T
                     k={period.payForKey}
-                    values={{ price: tariff.price }}
+                    values={{ price }}
                     className="text-brand-orange"
                   />
                 </p>
@@ -330,7 +464,11 @@ export const MainTariffs = ({
         <ModalContent>
           <ModalHeader></ModalHeader>
           <ModalBody>
-            <PaymentForm type={periodType} />
+            <PaymentForm
+              type={checkoutPeriod}
+              size={checkoutSize}
+              kind={checkoutKind}
+            />
             <div className="h-10" />
           </ModalBody>
         </ModalContent>

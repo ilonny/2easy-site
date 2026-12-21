@@ -2,8 +2,18 @@
 import { AuthContext } from "@/auth";
 import { usePayment } from "@/payment/hooks/usePayment";
 import { usePromocode } from "@/payment/hooks/usePromocode";
-import { TSubscribePeriod } from "@/subscribe/types";
-import { tariffs } from "@/subscribe/components/SubscribeTariffs/tariffs";
+import { TPaymentKind, TPlanSize, TSubscribePeriod } from "@/subscribe/types";
+import { SibscribeContext } from "@/subscribe/context";
+import {
+  calcClientUnusedDays,
+  calcUpgradeQuote,
+  getPlanPrice,
+  isPaidPersonalType,
+  mergeUpgradeQuote,
+  periodFromTypeId,
+  readSeatSnapshot,
+  resolveUpgradePeriod,
+} from "@/subscribe/components/SubscribeTariffs/tariffs";
 import { Button, Checkbox, Input } from "@nextui-org/react";
 import {
   useCallback,
@@ -24,6 +34,8 @@ import {
 
 type TProps = {
   type: TSubscribePeriod;
+  size?: TPlanSize;
+  kind?: TPaymentKind;
   /** Prefill promocode (e.g. roulette prize) and auto-check. */
   initialPromocode?: string;
 };
@@ -37,12 +49,45 @@ type TFieldList = {
 };
 
 export const PaymentForm = (props: TProps) => {
-  const { type, initialPromocode } = props;
+  const { type: requestedType, initialPromocode } = props;
+  const size: TPlanSize = props.size || "s";
+  const kind: TPaymentKind = props.kind || "subscribe";
+  const isUpgrade = kind === "plan_upgrade";
   const { profile } = useContext(AuthContext);
+  const { subscription } = useContext(SibscribeContext) as {
+    subscription?: {
+      subscribe_type_id?: number;
+      dateEnd?: string;
+      plan_size?: string;
+    } | null;
+  };
 
-  const [price, setPrice] = useState(
-    tariffs.find((tariff) => tariff.type === type)?.price ?? 990,
+  const seats = readSeatSnapshot(subscription);
+  const currentPeriod = periodFromTypeId(subscription?.subscribe_type_id);
+  const unusedDays = calcClientUnusedDays(subscription?.dateEnd);
+  const paidPeriodEnded = Boolean(subscription?.dateEnd) && unusedDays === 0;
+  const midCyclePaid =
+    (seats.isPaid || isPaidPersonalType(subscription?.subscribe_type_id)) &&
+    !paidPeriodEnded;
+  const type: TSubscribePeriod =
+    isUpgrade && midCyclePaid
+      ? resolveUpgradePeriod(currentPeriod, requestedType)
+      : requestedType;
+  const fullPrice = getPlanPrice(size, type);
+  const localQuote = useMemo(
+    () =>
+      calcUpgradeQuote({
+        currentSize: seats.planSize,
+        currentPeriod,
+        newSize: size,
+        newPeriod: type,
+        unusedDays,
+      }),
+    [currentPeriod, seats.planSize, size, type, unusedDays],
   );
+
+  const [price, setPrice] = useState(isUpgrade ? localQuote.surcharge : fullPrice);
+  const [quote, setQuote] = useState(localQuote);
 
   const {
     control,
@@ -73,6 +118,7 @@ export const PaymentForm = (props: TProps) => {
     paymentErrorReason,
     createPayment,
     createPayTodayBill,
+    fetchUpgradeQuote,
   } = usePayment();
 
   const isRF = useRef(true);
@@ -83,23 +129,46 @@ export const PaymentForm = (props: TProps) => {
   }, []);
 
   useEffect(() => {
-    if (!initialPromocode) return;
+    if (!isUpgrade) {
+      setQuote(localQuote);
+      setPrice(fullPrice);
+      return;
+    }
+    setQuote(localQuote);
+    setPrice(localQuote.surcharge);
+    let cancelled = false;
+    void fetchUpgradeQuote(size, type).then((api) => {
+      if (cancelled) return;
+      const merged = mergeUpgradeQuote(localQuote, api);
+      setQuote(merged);
+      setPrice(merged.surcharge);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchUpgradeQuote, fullPrice, isUpgrade, localQuote, size, type]);
+
+  useEffect(() => {
+    if (!initialPromocode || isUpgrade) return;
     setValue("promocode", initialPromocode);
-    void checkPromo(initialPromocode, type);
+    void checkPromo(initialPromocode, type, size);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- apply once on mount / code change
-  }, [initialPromocode, type]);
+  }, [initialPromocode, type, size, isUpgrade]);
 
   const onSubmit = useCallback(
-    async (_data) => {
+    async () => {
       setWidgetLoadFailed(false);
-      const response = await createPayment(
+      const response = await createPayment({
         type,
-        getValues().phone,
-        getValues().promocode,
-        getValues().login,
-      );
-      if (!response.success) {
-        if (response.reason) {
+        period: type,
+        size,
+        kind,
+        phone: getValues().phone,
+        promocode: isUpgrade ? "" : getValues().promocode,
+        email: getValues().login,
+      });
+      if (!response?.success) {
+        if (response?.reason) {
           markPromocodeError(response.reason);
         }
         return;
@@ -132,8 +201,8 @@ export const PaymentForm = (props: TProps) => {
 
       const payerEmail = response.email || getValues().login || profile?.login || "";
       const payerPhone = response.paymentModel?.phone || getValues().phone || "";
-      const paidAmount = Number(response?.amount);
-      const recurrentAmount = Number(price);
+      const paidAmount = Number(response?.amount ?? price);
+      const recurrentAmount = Number(fullPrice);
 
       const buildReceipt = (amount: number) => {
         const amt = Math.round(Number(amount) * 100) / 100;
@@ -163,7 +232,7 @@ export const PaymentForm = (props: TProps) => {
 
       let reccurentData;
 
-      if (type === "month") {
+      if (!isUpgrade && type === "month") {
         window?.ym(103955671, "reachGoal", "create-payment");
         reccurentData = {
           period: 1,
@@ -173,7 +242,7 @@ export const PaymentForm = (props: TProps) => {
         };
       }
 
-      if (type === "year") {
+      if (!isUpgrade && type === "year") {
         window?.ym(103955671, "reachGoal", "create-payment-1year");
         reccurentData = {
           period: 12,
@@ -183,7 +252,7 @@ export const PaymentForm = (props: TProps) => {
         };
       }
 
-      if (type === "3month") {
+      if (!isUpgrade && type === "3month") {
         window?.ym(103955671, "reachGoal", "create-payment-3");
         reccurentData = {
           period: 3,
@@ -216,6 +285,9 @@ export const PaymentForm = (props: TProps) => {
         metadata: {
           response,
           type,
+          period: type,
+          size,
+          kind,
           // Explicit ids — CloudPayments may strip nested response shape
           paymentId: response.id,
           user_id: response.user_id,
@@ -247,34 +319,71 @@ export const PaymentForm = (props: TProps) => {
     [
       createPayTodayBill,
       createPayment,
+      fullPrice,
       getValues,
       isRF,
+      isUpgrade,
+      kind,
       markPromocodeError,
       price,
       profile?.login,
       profile?.name,
       profile?.surname,
+      size,
       type,
     ],
   );
 
   const priceWithPromo = useMemo(() => {
-    if (!!promocodeValue) {
+    if (!!promocodeValue && !isUpgrade) {
       return price * (promocodeValue / 100);
     }
     return 0;
-  }, [price, promocodeValue]);
+  }, [isUpgrade, price, promocodeValue]);
 
   return (
     <>
       <p className="text-primary font-bold text-3xl text-center">
-        <T
-          k="payment.subscriptionTitle"
-          defaultText="Подписка 2EASY {{type}}"
-          values={{ type }}
-        />
+        {isUpgrade ? (
+          <T
+            k="payment.upgradeTitle"
+            defaultText="Апгрейд тарифа {{size}}"
+            values={{ size: size.toUpperCase() }}
+          />
+        ) : (
+          <T
+            k="payment.subscriptionTitle"
+            defaultText="Подписка 2EASY {{type}}"
+            values={{ type: `${size.toUpperCase()} ${type}` }}
+          />
+        )}
       </p>
       <p className="text-center font-bold text-xl">{`${price}₽`}</p>
+      {isUpgrade ? (
+        <div className="mt-3 rounded-xl bg-brand-gray p-3 text-sm">
+          <p>
+            <T
+              k="payment.upgradeUnusedDays"
+              defaultText="Неиспользованные дни: {{days}}"
+              values={{ days: quote.unusedDays }}
+            />
+          </p>
+          <p>
+            <T
+              k="payment.upgradeFormula"
+              defaultText="Формула: {{formula}}"
+              values={{ formula: quote.formula }}
+            />
+          </p>
+          <p className="font-bold">
+            <T
+              k="payment.upgradeSurcharge"
+              defaultText="Доплата: {{amount}} ₽"
+              values={{ amount: quote.surcharge }}
+            />
+          </p>
+        </div>
+      ) : null}
       <div className="h-3" />
       <form onSubmit={handleSubmit(onSubmit)}>
         <Controller
@@ -353,77 +462,81 @@ export const PaymentForm = (props: TProps) => {
             </InputMask>
           )}
         />
-        <Controller
-          name="promocode"
-          control={control}
-          render={({ field }) => (
-            <div>
-              <div className="flex items-center justify-between">
-                <Input
-                  {...field}
-                  label={i18n.t("payment.promocode", {
-                    defaultValue: "Промокод",
-                  })}
-                  radius="sm"
-                />
-                {!!getValues().promocode?.length && (
-                  <div className="ml-2">
-                    <Button
-                      radius="sm"
-                      type="button"
-                      variant="faded"
-                      color="primary"
-                      isLoading={promocodeStatus === "loading"}
-                      onClick={() => checkPromo(getValues().promocode, type)}
-                    >
-                      <T k="payment.apply" defaultText="Применить" />
-                    </Button>
-                  </div>
-                )}
-              </div>
+        {!isUpgrade ? (
+          <Controller
+            name="promocode"
+            control={control}
+            render={({ field }) => (
               <div>
-                {promocodeStatus === "error" && (
-                  <p className="text-small text-red-500">
-                    {promocodeErrorReason === "already_used" ? (
+                <div className="flex items-center justify-between">
+                  <Input
+                    {...field}
+                    label={i18n.t("payment.promocode", {
+                      defaultValue: "Промокод",
+                    })}
+                    radius="sm"
+                  />
+                  {!!getValues().promocode?.length && (
+                    <div className="ml-2">
+                      <Button
+                        radius="sm"
+                        type="button"
+                        variant="faded"
+                        color="primary"
+                        isLoading={promocodeStatus === "loading"}
+                        onClick={() =>
+                          checkPromo(getValues().promocode, type, size)
+                        }
+                      >
+                        <T k="payment.apply" defaultText="Применить" />
+                      </Button>
+                    </div>
+                  )}
+                </div>
+                <div>
+                  {promocodeStatus === "error" && (
+                    <p className="text-small text-red-500">
+                      {promocodeErrorReason === "already_used" ? (
+                        <T
+                          k="payment.promocodeAlreadyUsed"
+                          defaultText="Этот промокод уже был использован"
+                        />
+                      ) : promocodeErrorReason === "own_code" ? (
+                        <T
+                          k="payment.promocodeOwnCode"
+                          defaultText="Нельзя использовать свой реферальный код"
+                        />
+                      ) : promocodeErrorReason === "not_first_purchase" ? (
+                        <T
+                          k="payment.promocodeNotFirstPurchase"
+                          defaultText="Реферальная скидка действует только на первую оплату"
+                        />
+                      ) : promocodeErrorReason === "referral_cap" ? (
+                        <T
+                          k="payment.promocodeReferralCap"
+                          defaultText="По этому коду достигнуто ограничение приглашений"
+                        />
+                      ) : (
+                        <T
+                          k="payment.promocodeInvalid"
+                          defaultText="Промокод не действителен или не существует"
+                        />
+                      )}
+                    </p>
+                  )}
+                  {promocodeStatus === "success" && (
+                    <p className="text-green-500 text-small">
                       <T
-                        k="payment.promocodeAlreadyUsed"
-                        defaultText="Этот промокод уже был использован"
+                        k="payment.promocodeApplied"
+                        defaultText="Промокод применен"
                       />
-                    ) : promocodeErrorReason === "own_code" ? (
-                      <T
-                        k="payment.promocodeOwnCode"
-                        defaultText="Нельзя использовать свой реферальный код"
-                      />
-                    ) : promocodeErrorReason === "not_first_purchase" ? (
-                      <T
-                        k="payment.promocodeNotFirstPurchase"
-                        defaultText="Реферальная скидка действует только на первую оплату"
-                      />
-                    ) : promocodeErrorReason === "referral_cap" ? (
-                      <T
-                        k="payment.promocodeReferralCap"
-                        defaultText="По этому коду достигнуто ограничение приглашений"
-                      />
-                    ) : (
-                      <T
-                        k="payment.promocodeInvalid"
-                        defaultText="Промокод не действителен или не существует"
-                      />
-                    )}
-                  </p>
-                )}
-                {promocodeStatus === "success" && (
-                  <p className="text-green-500 text-small">
-                    <T
-                      k="payment.promocodeApplied"
-                      defaultText="Промокод применен"
-                    />
-                  </p>
-                )}
+                    </p>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
-        />
+            )}
+          />
+        ) : null}
         <div className="h-3"></div>
         <Controller
           name="privacy"
@@ -480,7 +593,7 @@ export const PaymentForm = (props: TProps) => {
           )}
         />
         <div className="h-5" />
-        {!!promocodeValue && (
+        {!!promocodeValue && !isUpgrade && (
           <div className="flex items-center justify-between">
             <p>
               <T k="payment.discount" defaultText="Скидка" />

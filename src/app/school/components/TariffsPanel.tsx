@@ -12,6 +12,25 @@ import {
 } from "@/payment/lib/cloudpayments";
 import { toast } from "react-toastify";
 import { SchoolSubscription, SchoolTier } from "../types";
+import {
+  SCHOOL_MARATHON_ADDONS,
+  SCHOOL_MARATHON_POOL,
+} from "@/subscribe/components/SubscribeTariffs/tariffs";
+
+export type SchoolMarathonAddon = {
+  seats: number;
+  amount: number;
+};
+
+type SchoolPaymentResponse = {
+  success?: boolean;
+  publicId?: string;
+  amount?: number | string;
+  email?: string;
+  id?: string | number;
+  user_id?: string | number;
+  paymentModel?: { phone?: string };
+};
 
 type TProps = {
   canPay: boolean;
@@ -19,14 +38,25 @@ type TProps = {
   tiers: SchoolTier[];
   subscription: SchoolSubscription;
   studentCount: number;
+  marathonCount?: number | null;
+  marathonLimit?: number | null;
+  marathonAddons?: SchoolMarathonAddon[];
   createSchoolPayment: (
     schoolId: number,
     tier: string,
     email?: string,
     phone?: string,
-  ) => Promise<any>;
+  ) => Promise<SchoolPaymentResponse>;
+  createSchoolMarathonAddon?: (
+    schoolId: number,
+    seats: number,
+    email?: string,
+    phone?: string,
+  ) => Promise<SchoolPaymentResponse>;
   onPaid: () => void;
 };
+
+const PAID_SCHOOL_TIERS = new Set(["S", "M", "L", "XL"]);
 
 export const TariffsPanel: FC<TProps> = ({
   canPay,
@@ -34,11 +64,25 @@ export const TariffsPanel: FC<TProps> = ({
   tiers,
   subscription,
   studentCount,
+  marathonCount,
+  marathonLimit,
+  marathonAddons,
   createSchoolPayment,
+  createSchoolMarathonAddon,
   onPaid,
 }) => {
   const { profile } = useContext(AuthContext);
   const [payingTier, setPayingTier] = useState<string | null>(null);
+  const [payingAddon, setPayingAddon] = useState<number | null>(null);
+  const isPaidSchool = PAID_SCHOOL_TIERS.has(
+    String(subscription?.tier || "").trim().toUpperCase(),
+  );
+  const poolLimit =
+    Number(marathonLimit) > 0 ? Number(marathonLimit) : SCHOOL_MARATHON_POOL;
+  const addons =
+    marathonAddons && marathonAddons.length
+      ? marathonAddons
+      : SCHOOL_MARATHON_ADDONS.map((item) => ({ ...item }));
 
   const pay = async (tier: SchoolTier) => {
     if (!canPay) return;
@@ -124,7 +168,7 @@ export const TariffsPanel: FC<TProps> = ({
         type: "month",
         receipt: buildReceipt(paidAmount),
         recurrent: recurrentData,
-      }).then((startResult: any) => {
+      }).then((startResult: { status?: string }) => {
         if (startResult?.status === "success") {
           toast(i18n.t("school.paymentSuccess"), { type: "success" });
           onPaid();
@@ -135,6 +179,104 @@ export const TariffsPanel: FC<TProps> = ({
       toast(i18n.t("school.paymentError"), { type: "error" });
     } finally {
       setPayingTier(null);
+    }
+  };
+
+  const payAddon = async (addon: SchoolMarathonAddon) => {
+    if (!canPay || !createSchoolMarathonAddon) return;
+    setPayingAddon(addon.seats);
+    try {
+      await loadCloudPayments();
+      const response = await createSchoolMarathonAddon(
+        schoolId,
+        addon.seats,
+        profile?.login,
+        profile?.phone,
+      );
+      if (!response?.success) return;
+
+      const cp = await createCloudPaymentsWidget();
+      const paidAmount = Number(response.amount ?? addon.amount);
+      const payerEmail = response.email || profile?.login || "";
+      const payerPhone = response.paymentModel?.phone || profile?.phone || "";
+      const buildReceipt = (amount: number) => {
+        const amt = Math.round(Number(amount) * 100) / 100;
+        return {
+          Items: [
+            {
+              label: i18n.t("school.marathonAddonPayment", {
+                seats: addon.seats,
+                defaultValue: "Доп. места марафона школы (+{{seats}})",
+              }),
+              price: amt,
+              quantity: 1,
+              amount: amt,
+              vat: null,
+              method: 4,
+              object: 4,
+            },
+          ],
+          email: payerEmail,
+          phone: payerPhone,
+          isBso: false,
+          amounts: {
+            electronic: amt,
+            advancePayment: 0,
+            credit: 0,
+            provision: 0,
+          },
+        };
+      };
+
+      cp.start({
+        publicId: response?.publicId,
+        publicTerminalId: response?.publicId,
+        description: i18n.t("school.marathonAddonPayment", {
+          seats: addon.seats,
+          defaultValue: "Доп. места марафона школы (+{{seats}})",
+        }),
+        amount: paidAmount,
+        currency: "RUB",
+        email: payerEmail,
+        Email: payerEmail,
+        receiptEmail: payerEmail,
+        emailBehavior: "Required",
+        externalId: String(response.id),
+        userInfo: {
+          accountId: response.user_id,
+          email: payerEmail,
+          phone: payerPhone,
+          name: profile?.name,
+          surname: profile?.surname || "",
+        },
+        metadata: {
+          response,
+          kind: "school_marathon_addon",
+          school_id: schoolId,
+          seats: addon.seats,
+          type: "month",
+          user_id: response.user_id,
+        },
+        paymentSchema: "Single",
+        type: "month",
+        receipt: buildReceipt(paidAmount),
+        recurrent: {
+          period: 1,
+          interval: "Month",
+          amount: paidAmount,
+          receipt: buildReceipt(paidAmount),
+        },
+      }).then((startResult: { status?: string }) => {
+        if (startResult?.status === "success") {
+          toast(i18n.t("school.paymentSuccess"), { type: "success" });
+          onPaid();
+        }
+        setTimeout(() => onPaid(), 800);
+      });
+    } catch {
+      toast(i18n.t("school.paymentError"), { type: "error" });
+    } finally {
+      setPayingAddon(null);
     }
   };
 
@@ -200,6 +342,57 @@ export const TariffsPanel: FC<TProps> = ({
           </div>
         ))}
       </div>
+      {isPaidSchool ? (
+        <div className="mt-2 flex flex-col gap-3">
+          <h3 className="text-base font-bold tracking-brand text-brand-black">
+            <T
+              k="school.marathonPoolTitle"
+              defaultText="Марафонный пул школы"
+            />
+          </h3>
+          <p className="text-sm text-brand-grayFont">
+            <T
+              k="school.marathonPoolStatus"
+              defaultText="Места марафона: {{count}} / {{limit}}"
+              values={{
+                count: marathonCount == null ? "—" : marathonCount,
+                limit: poolLimit,
+              }}
+            />
+          </p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {addons.map((addon) => (
+              <div
+                key={addon.seats}
+                className="flex flex-col gap-3 rounded-[16px] bg-white p-4 ring-1 ring-black/5"
+              >
+                <div className="text-sm font-bold text-brand-violet">
+                  <T
+                    k="school.marathonAddonSeats"
+                    defaultText="+{{seats}} мест"
+                    values={{ seats: addon.seats }}
+                  />
+                </div>
+                <div className="text-2xl font-bold tracking-brand text-brand-black">
+                  {addon.amount.toLocaleString("ru-RU")} ₽
+                  <span className="ml-1 text-sm font-medium text-brand-grayFont">
+                    <T k="school.perMonth" />
+                  </span>
+                </div>
+                {canPay && createSchoolMarathonAddon ? (
+                  <Button
+                    className={brandPrimaryBtnClassName}
+                    isLoading={payingAddon === addon.seats}
+                    onPress={() => payAddon(addon)}
+                  >
+                    <T k="school.payMonth" />
+                  </Button>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 };

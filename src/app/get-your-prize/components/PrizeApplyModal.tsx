@@ -67,7 +67,7 @@ export const PrizeApplyModal = ({
           ) : null}
         </ModalHeader>
         <ModalBody className="pb-6">
-          <PaymentForm type={plan} initialPromocode={promocode} />
+          <PaymentForm type={plan} size="s" kind="subscribe" initialPromocode={promocode} />
         </ModalBody>
       </ModalContent>
     </Modal>
