@@ -15,6 +15,9 @@ import { AuthContext } from "@/auth";
 import { useExAnswer } from "@/app/editor/hooks/useExAnswer";
 import { useEditorLessonId } from "@/app/editor/hooks/useEditorLessonId";
 import { useDebouncedCallback } from "use-debounce";
+import { usePathname } from "next/navigation";
+import { toast } from "react-toastify";
+import i18n from "@/i18n/config";
 import { T } from "@/i18n/T";
 import {
   TVoiceAuthorRole,
@@ -113,6 +116,8 @@ export const VoiceRecordExView: FC<TProps> = ({
   isPresentationMode,
 }) => {
   const lesson_id = useEditorLessonId();
+  const pathname = usePathname();
+  const isConstructorMode = !!pathname?.startsWith("/editor/");
   const profile = useContext(AuthContext)?.profile;
   const student_id = profile?.studentId;
   const isTeacher = profile?.role_id === 2 || profile?.role_id === 1;
@@ -139,7 +144,32 @@ export const VoiceRecordExView: FC<TProps> = ({
     !isPreview &&
     ((!!student_id && !isPresentationMode) ||
       (isTeacher && !!activeStudentId));
-  const canRecord = canPersist;
+  // Constructor shows the mic so the exercise looks complete, but recording
+  // starts only after the teacher opens a lesson with a student.
+  const canRecord = canPersist || (!isPreview && isTeacher);
+
+  const handleBeforeRecord = useCallback(() => {
+    if (isTeacher && isConstructorMode) {
+      toast(
+        i18n.t("editor.voiceStartLessonToRecord", {
+          defaultValue:
+            "Начните урок с любым учеником, чтобы записать ему голос",
+        }),
+        { type: "warning" },
+      );
+      return false;
+    }
+    if (isTeacher && !activeStudentId) {
+      toast(
+        i18n.t("editor.voiceSelectStudent", {
+          defaultValue: "Выберите ученика, чтобы слушать и записывать ответы",
+        }),
+        { type: "warning" },
+      );
+      return false;
+    }
+    return canPersist;
+  }, [activeStudentId, canPersist, isConstructorMode, isTeacher]);
 
   const authorRole: TVoiceAuthorRole = isTeacher ? "teacher" : "student";
   const authorName = isTeacher
@@ -316,6 +346,9 @@ export const VoiceRecordExView: FC<TProps> = ({
               <VoicePromptRecorder
                 clips={clips}
                 canRecord={canRecord}
+                canDelete={canPersist}
+                showPreviewHint={isConstructorMode || !canPersist}
+                onBeforeRecord={handleBeforeRecord}
                 authorRole={authorRole}
                 authorName={authorName}
                 authorId={authorId}

@@ -876,6 +876,7 @@
     "voiceMicDenied": "Нет доступа к микрофону",
     "voicePreviewHint": "Здесь ученик запишет голос",
     "voiceSelectStudent": "Выберите ученика, чтобы слушать и записывать ответы",
+    "voiceStartLessonToRecord": "Начните урок с любым учеником, чтобы записать ему голос",
     "voiceAuthorTeacher": "Учитель",
     "voiceAuthorStudent": "Ученик",
     "pasteTask": "Вставить задание",

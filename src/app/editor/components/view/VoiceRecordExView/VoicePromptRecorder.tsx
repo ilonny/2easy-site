@@ -26,6 +26,10 @@ import {
 type TProps = {
   clips: TVoiceClip[];
   canRecord: boolean;
+  canDelete?: boolean;
+  showPreviewHint?: boolean;
+  /** Return false to keep the mic visible but skip recording. */
+  onBeforeRecord?: () => boolean;
   /** Current actor — stamped on new clips. */
   authorRole: TVoiceAuthorRole;
   authorName: string;
@@ -36,6 +40,9 @@ type TProps = {
 export const VoicePromptRecorder: FC<TProps> = ({
   clips,
   canRecord,
+  canDelete,
+  showPreviewHint,
+  onBeforeRecord,
   authorRole,
   authorName,
   authorId,
@@ -152,6 +159,7 @@ export const VoicePromptRecorder: FC<TProps> = ({
 
   const startRecording = useCallback(async () => {
     if (!canRecord || clipsRef.current.length >= MAX_CLIPS_PER_PROMPT) return;
+    if (onBeforeRecord && !onBeforeRecord()) return;
     setMicError(null);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -264,7 +272,7 @@ export const VoicePromptRecorder: FC<TProps> = ({
       setMicError("mic");
       setRecording(false);
     }
-  }, [canRecord, finishRecording, stopTracks, tickWave, uploadClip]);
+  }, [canRecord, finishRecording, onBeforeRecord, stopTracks, tickWave, uploadClip]);
 
   const onDeleteClip = useCallback(
     (id: string) => {
@@ -289,7 +297,7 @@ export const VoicePromptRecorder: FC<TProps> = ({
             <VoiceClipRow
               key={clip.id}
               clip={clip}
-              canDelete={canRecord && own}
+              canDelete={(canDelete ?? canRecord) && own}
               onDelete={() => onDeleteClip(clip.id)}
             />
           );
@@ -364,10 +372,17 @@ export const VoicePromptRecorder: FC<TProps> = ({
               </svg>
             </button>
             <p className="text-xs text-[#9B93B5] mt-4">
-              <T
-                k="editor.voiceTapToRecord"
-                defaultText="Нажмите, чтобы записать"
-              />
+              {showPreviewHint ? (
+                <T
+                  k="editor.voicePreviewHint"
+                  defaultText="Здесь ученик запишет голос"
+                />
+              ) : (
+                <T
+                  k="editor.voiceTapToRecord"
+                  defaultText="Нажмите, чтобы записать"
+                />
+              )}
             </p>
           </div>
         )

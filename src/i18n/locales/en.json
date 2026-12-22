@@ -874,6 +874,7 @@
     "voiceMicDenied": "Microphone access denied",
     "voicePreviewHint": "Students will record their voice here",
     "voiceSelectStudent": "Select a student to listen and record replies",
+    "voiceStartLessonToRecord": "Start a lesson with any student to record a voice reply",
     "voiceAuthorTeacher": "Teacher",
     "voiceAuthorStudent": "Student",
     "pasteTask": "Paste task",
