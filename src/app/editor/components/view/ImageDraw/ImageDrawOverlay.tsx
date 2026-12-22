@@ -191,14 +191,24 @@ export const ImageDrawOverlay = ({
   useEffect(() => {
     const svg = svgRef.current;
     if (!svg) return;
-    const update = () => {
+    let frame = 0;
+    const apply = () => {
+      frame = 0;
       const rect = svg.getBoundingClientRect();
-      setBox({ w: rect.width || 1, h: rect.height || 1 });
+      const w = rect.width || 1;
+      const h = rect.height || 1;
+      setBox((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
     };
-    update();
-    const observer = new ResizeObserver(update);
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(apply);
+    };
+    apply();
+    const observer = new ResizeObserver(schedule);
     observer.observe(svg);
-    return () => observer.disconnect();
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   }, []);
 
   useEffect(() => {
@@ -227,14 +237,24 @@ export const ImageDrawOverlay = ({
     if (!zoomed) return;
     const img = zoomImgRef.current;
     if (!img) return;
-    const update = () => {
+    let frame = 0;
+    const apply = () => {
+      frame = 0;
       const rect = img.getBoundingClientRect();
-      setZoomBox({ w: rect.width || 1, h: rect.height || 1 });
+      const w = rect.width || 1;
+      const h = rect.height || 1;
+      setZoomBox((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
     };
-    update();
-    const observer = new ResizeObserver(update);
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(apply);
+    };
+    apply();
+    const observer = new ResizeObserver(schedule);
     observer.observe(img);
-    return () => observer.disconnect();
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   }, [zoomed, zoomSrc]);
 
   const finishShape = useCallback(

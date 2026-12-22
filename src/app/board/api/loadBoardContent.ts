@@ -129,3 +129,33 @@ export const saveBoardDetail = async (
   const json = await res.json().catch(() => null);
   return { status: res.status, json };
 };
+
+export const BOARD_TOO_LARGE_CODE = "board_too_large";
+export const BOARD_TOO_LARGE_HTTP_STATUS = 413;
+
+export const readBoardApiMessage = (value: unknown): string => {
+  if (typeof value === "string") {
+    return value.trim();
+  }
+  if (value && typeof value === "object" && "message" in value) {
+    const message = (value as { message?: unknown }).message;
+    return typeof message === "string" ? message.trim() : "";
+  }
+  return "";
+};
+
+export const boardSaveToastMessage = (
+  apiMessage: unknown,
+  fallback: string,
+): string => readBoardApiMessage(apiMessage) || fallback;
+
+export const isBoardTooLargeWsPayload = (payload: unknown): boolean => {
+  if (!payload || typeof payload !== "object") {
+    return false;
+  }
+  const message = payload as { type?: unknown; code?: unknown };
+  return message.type === "error" && message.code === BOARD_TOO_LARGE_CODE;
+};
+
+export const isBoardTooLargeHttpStatus = (status: number): boolean =>
+  status === BOARD_TOO_LARGE_HTTP_STATUS;

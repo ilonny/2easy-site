@@ -1,6 +1,11 @@
 "use client";
 
-import { loadBoardDetail, saveBoardDetail } from "../api/loadBoardContent";
+import {
+  boardSaveToastMessage,
+  isBoardTooLargeHttpStatus,
+  loadBoardDetail,
+  saveBoardDetail,
+} from "../api/loadBoardContent";
 import {
   BoardContentConflictError,
   IBoardSyncAdapter,
@@ -42,6 +47,12 @@ export const soloBoardSyncAdapter: IBoardSyncAdapter = {
         data: normalizeBoardSnapshot(json.content.data),
         version: Number(json.content.version || 0),
       });
+    }
+
+    if (isBoardTooLargeHttpStatus(status)) {
+      throw new Error(
+        boardSaveToastMessage(json, i18n.t("boards.saveError")),
+      );
     }
 
     if (!json?.success) {

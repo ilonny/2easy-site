@@ -55,6 +55,12 @@ import {
 const INITIAL_LESSON_BATCH = 24;
 const LESSON_RENDER_STEP = 24;
 
+export function hasRenderableLessonId<T extends { id?: unknown }>(
+  row: T | null | undefined,
+): row is T {
+  return row != null && row.id != null && row.id !== "";
+}
+
 type TCatalogOrderItem = { type: "folder" | "lesson" | "course"; id: number };
 
 type TCollisionArgs = Parameters<CollisionDetection>[0];
@@ -319,13 +325,20 @@ export const LessonsList: FC<TProps> = ({
   const isTeacher =
     Number(profile?.role_id) === 2 || Number(profile?.role_id) === 1;
   const { courses, getCourses: getMyCourses } = useCourses();
+  const renderableLessons = useMemo(
+    () => (Array.isArray(lessons) ? lessons : []).filter(hasRenderableLessonId),
+    [lessons],
+  );
   const [resolvedHwMap, setResolvedHwMap] = useState<
     Record<
       number,
       { homework_lesson_id?: number; has_individual_homework?: boolean }
     >
   >({});
-  const lessonIdsForResolve = useMemo(() => lessons.map((l) => l.id), [lessons]);
+  const lessonIdsForResolve = useMemo(
+    () => renderableLessons.map((l) => l.id),
+    [renderableLessons],
+  );
   const [editIsVisible, setEditIsVisible] = useState(false);
   const [deleteIsVisible, setDeleteIsVisible] = useState(false);
   const [chosenLesson, setChosenLesson] = useState<TLesson | null>(null);
@@ -389,8 +402,8 @@ export const LessonsList: FC<TProps> = ({
   }, []);
 
   const lessonIdsKey = useMemo(
-    () => lessons.map((l) => l.id).join(","),
-    [lessons],
+    () => renderableLessons.map((l) => l.id).join(","),
+    [renderableLessons],
   );
   const [visibleLessonCount, setVisibleLessonCount] = useState(
     INITIAL_LESSON_BATCH,
@@ -400,16 +413,22 @@ export const LessonsList: FC<TProps> = ({
   const showAllItems = !!isCourses || !!currentCourse;
 
   useEffect(() => {
-    setVisibleLessonCount(Math.min(INITIAL_LESSON_BATCH, lessons.length));
-  }, [lessonIdsKey, lessons.length]);
+    setVisibleLessonCount(
+      Math.min(INITIAL_LESSON_BATCH, renderableLessons.length),
+    );
+  }, [lessonIdsKey, renderableLessons.length]);
 
   const visibleLessons = useMemo(
     () =>
-      selectVisibleCatalogItems(lessons, visibleLessonCount, showAllItems),
-    [lessons, visibleLessonCount, showAllItems],
+      selectVisibleCatalogItems(
+        renderableLessons,
+        visibleLessonCount,
+        showAllItems,
+      ),
+    [renderableLessons, visibleLessonCount, showAllItems],
   );
   const hasMoreLessonsToRender =
-    !showAllItems && visibleLessonCount < lessons.length;
+    !showAllItems && visibleLessonCount < renderableLessons.length;
 
   const revealSentinelRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -420,14 +439,14 @@ export const LessonsList: FC<TProps> = ({
       (entries) => {
         if (!entries[0]?.isIntersecting) return;
         setVisibleLessonCount((c) =>
-          Math.min(c + LESSON_RENDER_STEP, lessons.length),
+          Math.min(c + LESSON_RENDER_STEP, renderableLessons.length),
         );
       },
       { rootMargin: "480px 0px" },
     );
     obs.observe(el);
     return () => obs.disconnect();
-  }, [hasMoreLessonsToRender, showAllItems, lessons.length]);
+  }, [hasMoreLessonsToRender, showAllItems, renderableLessons.length]);
 
   useEffect(() => {
     if (
@@ -573,9 +592,9 @@ export const LessonsList: FC<TProps> = ({
 
   const sortableIds = useMemo(
     () =>
-      visibleLessons.map(
-        (lesson) => `${itemTypeOf(lesson as any)}:${lesson.id}`,
-      ),
+      visibleLessons
+        .filter(hasRenderableLessonId)
+        .map((lesson) => `${itemTypeOf(lesson as any)}:${lesson.id}`),
     [visibleLessons, itemTypeOf],
   );
 
@@ -661,14 +680,14 @@ export const LessonsList: FC<TProps> = ({
         const newIndex = sortableIds.indexOf(currentReorderFolderId);
         if (oldIndex >= 0 && newIndex >= 0 && oldIndex !== newIndex) {
           const reordered = applyWindowedReorder(
-            lessons,
+            renderableLessons,
             visibleLessonCount,
             showAllItems,
             oldIndex,
             newIndex,
           );
           onReorderItems(
-            reordered.map((lesson) => ({
+            reordered.filter(hasRenderableLessonId).map((lesson) => ({
               type: itemTypeOf(lesson as any),
               id: Number(lesson.id),
             })),
@@ -689,14 +708,14 @@ export const LessonsList: FC<TProps> = ({
       const newIndex = sortableIds.indexOf(overKey);
       if (oldIndex < 0 || newIndex < 0 || !onReorderItems) return;
       const reordered = applyWindowedReorder(
-        lessons,
+        renderableLessons,
         visibleLessonCount,
         showAllItems,
         oldIndex,
         newIndex,
       );
       onReorderItems(
-        reordered.map((lesson) => ({
+        reordered.filter(hasRenderableLessonId).map((lesson) => ({
           type: itemTypeOf(lesson as any),
           id: Number(lesson.id),
         })),
@@ -706,7 +725,7 @@ export const LessonsList: FC<TProps> = ({
       clearDropTarget,
       enableCatalogDnd,
       itemTypeOf,
-      lessons,
+      renderableLessons,
       onDropOnFolder,
       onReorderItems,
       showAllItems,
@@ -873,6 +892,7 @@ export const LessonsList: FC<TProps> = ({
         </div>
       )}
       {visibleLessons?.map((lesson) => {
+        if (!hasRenderableLessonId(lesson)) return null;
         const typed = lesson as TLesson & { type?: string };
         return (
           <SortableCatalogCard

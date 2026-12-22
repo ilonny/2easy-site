@@ -76,13 +76,23 @@ export const AppInstallBanner = () => {
       return;
     }
     const el = bannerRef.current;
-    const update = () => {
-      root.style.setProperty("--app-install-banner-h", `${el.offsetHeight}px`);
+    let frame = 0;
+    let lastHeight = "";
+    const apply = () => {
+      frame = 0;
+      const nextHeight = `${el.offsetHeight}px`;
+      if (lastHeight === nextHeight) return;
+      lastHeight = nextHeight;
+      root.style.setProperty("--app-install-banner-h", nextHeight);
     };
-    update();
-    const observer = new ResizeObserver(update);
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(apply);
+    };
+    apply();
+    const observer = new ResizeObserver(schedule);
     observer.observe(el);
     return () => {
+      if (frame) cancelAnimationFrame(frame);
       observer.disconnect();
       root.style.setProperty("--app-install-banner-h", "0px");
     };

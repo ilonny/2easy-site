@@ -10,7 +10,10 @@ import {
   snapshotToExcalidrawInitialData,
   type TExcalidrawInitialData,
 } from "../utils/boardSnapshot";
-import { loadBoardDetail } from "../api/loadBoardContent";
+import {
+  boardSaveToastMessage,
+  loadBoardDetail,
+} from "../api/loadBoardContent";
 import {
   TBoard,
   TBoardSaveStatus,
@@ -136,6 +139,7 @@ export const useBoardContent = (boardId?: number, isOpen?: boolean) => {
         lastSavedFingerprintRef.current = fingerprint;
         pendingSnapshotRef.current = null;
         setSaveStatus("saved");
+        toast.dismiss("board-save-error");
       } catch (err) {
         if (err instanceof BoardContentConflictError) {
           applyLoadedContent(err.content.data, err.content.version);
@@ -145,7 +149,13 @@ export const useBoardContent = (boardId?: number, isOpen?: boolean) => {
         }
 
         setSaveStatus("error");
-        toast(i18n.t("boards.saveError"), { type: "error" });
+        toast(
+          boardSaveToastMessage(
+            err instanceof Error ? err.message : "",
+            i18n.t("boards.saveError"),
+          ),
+          { type: "error", toastId: "board-save-error", autoClose: false },
+        );
       } finally {
         isSavingRef.current = false;
       }

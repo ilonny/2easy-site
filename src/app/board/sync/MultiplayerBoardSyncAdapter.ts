@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  boardSaveToastMessage,
+  isBoardTooLargeWsPayload,
+} from "../api/loadBoardContent";
 import { getBoardWsUrl } from "../api/boardWs";
 import { BOARD_REALTIME_PING_MS } from "../constants";
 import { normalizeBoardSnapshot } from "../utils/boardSnapshot";
@@ -26,6 +30,7 @@ type TWsMessage = {
     avatar?: string | null;
   }>;
   session_id?: number;
+  code?: string;
   message?: string;
   pointer?: { x: number; y: number };
   username?: string;
@@ -228,6 +233,10 @@ export class MultiplayerBoardSyncAdapter implements IBoardRealtimeAdapter {
         }
         return;
       case "error":
+        if (isBoardTooLargeWsPayload(message)) {
+          this.callbacks.onError?.(boardSaveToastMessage(message, ""));
+          return;
+        }
         this.callbacks.onError?.(String(message.message || "Unknown error"));
         return;
       default:

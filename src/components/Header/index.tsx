@@ -47,6 +47,7 @@ export const Header = () => {
   const access = useUserAccess();
   const [sidebarIsOpened, setSidebarIsOpened] = useState(false);
   const rootRef = useRef<HTMLElement>(null);
+  const measureRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -88,8 +89,9 @@ export const Header = () => {
   useEffect(() => {
     const docStyle = document.documentElement.style;
     const root = rootRef.current;
+    const measureEl = measureRef.current;
     const bar = barRef.current;
-    if (isHidden || !root || !bar) {
+    if (isHidden || !root || !measureEl || !bar) {
       docStyle.setProperty("--site-header-h", "0px");
       return () => {
         docStyle.removeProperty("--site-header-h");
@@ -97,36 +99,61 @@ export const Header = () => {
       };
     }
     const desktop = window.matchMedia("(min-width: 1024px)");
-    const update = () => {
+    let frame = 0;
+    let lastHeaderH = "";
+    let lastExtraH: string | null | undefined;
+
+    const setHeaderH = (value: string) => {
+      if (lastHeaderH === value) return;
+      lastHeaderH = value;
+      docStyle.setProperty("--site-header-h", value);
+    };
+    const setExtraH = (value: string | null) => {
+      if (lastExtraH === value) return;
+      lastExtraH = value;
+      if (value === null) docStyle.removeProperty("--site-header-extra-h");
+      else docStyle.setProperty("--site-header-extra-h", value);
+    };
+
+    const apply = () => {
+      frame = 0;
       // On the landing page the desktop header scrolls away, so sticky
       // sections should sit at the top of the viewport.
       if (pathname === "/" && desktop.matches) {
-        docStyle.setProperty("--site-header-h", "0px");
+        setHeaderH("0px");
         // The overlaid header can grow below the bar (teacher menu row);
         // the hero is pushed down by that extra height.
-        docStyle.setProperty(
-          "--site-header-extra-h",
-          `${Math.max(0, root.offsetHeight - bar.offsetHeight)}px`,
-        );
+        setExtraH(`${Math.max(0, root.offsetHeight - bar.offsetHeight)}px`);
         return;
       }
-      docStyle.removeProperty("--site-header-extra-h");
+      setExtraH(null);
       // Unpinned editor/lesson header: sticky children sit at the viewport top.
       if (headerScrollsAway) {
-        docStyle.setProperty("--site-header-h", "0px");
+        setHeaderH("0px");
         return;
       }
-      const pinned = desktop.matches ? root : bar;
-      docStyle.setProperty("--site-header-h", `${pinned.offsetHeight}px`);
+      // Desktop height still includes root padding; mobile uses the bar.
+      // The observed nodes exclude the --site-header-h spacer.
+      const pinnedHeight = desktop.matches
+        ? root.offsetHeight
+        : bar.offsetHeight;
+      setHeaderH(`${pinnedHeight}px`);
     };
-    update();
-    const resizeObserver = new ResizeObserver(update);
-    resizeObserver.observe(root);
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(apply);
+    };
+
+    apply();
+    const resizeObserver = new ResizeObserver(schedule);
+    // Observe the measured content, never the header root (root height includes
+    // the mobile spacer whose height is --site-header-h).
+    resizeObserver.observe(measureEl);
     resizeObserver.observe(bar);
-    desktop.addEventListener("change", update);
+    desktop.addEventListener("change", schedule);
     return () => {
+      if (frame) cancelAnimationFrame(frame);
       resizeObserver.disconnect();
-      desktop.removeEventListener("change", update);
+      desktop.removeEventListener("change", schedule);
       docStyle.removeProperty("--site-header-h");
       docStyle.removeProperty("--site-header-extra-h");
     };
@@ -150,105 +177,107 @@ export const Header = () => {
           : `bg-white lg:pb-3 min-[1200px]:pb-5${isUnpinnedPath ? " site-header-unpinned" : ""}`
       }`}
     >
-      <div
-        ref={barRef}
-        className={`site-header-bar w-full ${
-          headerScrollsAway
-            ? "relative"
-            : "fixed left-0 top-[var(--app-install-banner-h,0px)] lg:static"
-        } ${isLanding ? "bg-transparent" : "bg-white"}`}
-      >
+      <div ref={measureRef}>
         <div
-          className={`mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-5 pb-4 max-[374px]:gap-2 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-0 lg:px-[65px] lg:pb-0 ${
-            isLanding
-              ? "pt-6 lg:pt-4 min-[1200px]:pt-8"
-              : "pt-10 lg:pt-4 min-[1200px]:pt-10"
-          }`}
+          ref={barRef}
+          className={`site-header-bar w-full ${
+            headerScrollsAway
+              ? "relative"
+              : "fixed left-0 top-[var(--app-install-banner-h,0px)] lg:static"
+          } ${isLanding ? "bg-transparent" : "bg-white"}`}
         >
-          <div className="hidden items-center gap-3 lg:flex">
-            <LanguageSwitcher variant="brand" />
-            {isGuest && !isMarathonJoin && (
-              <Link
-                href="/login?role=student"
-                className={`${headerGhostLinkClassName} text-brand-violet`}
-              >
-                <T k="header.imStudent" />
-              </Link>
-            )}
-          </div>
-          <a
-            href={
-              profile?.studentId
-                ? `/student-account/${profile?.studentId}`
-                : "/"
-            }
-            className="flex shrink-0"
+          <div
+            className={`mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-5 pb-4 max-[374px]:gap-2 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-0 lg:px-[65px] lg:pb-0 ${
+              isLanding
+                ? "pt-6 lg:pt-4 min-[1200px]:pt-8"
+                : "pt-10 lg:pt-4 min-[1200px]:pt-10"
+            }`}
           >
-            <Logo
-              animated={isLanding}
-              className="text-[28.45px] md:text-[34.56px] min-[1200px]:text-[43.2px]"
-            />
-          </a>
-          <div className="flex min-w-0 flex-1 items-center justify-end gap-3 max-[374px]:gap-2 md:gap-[15px] lg:flex-none lg:gap-2">
-            {authIsLoading ? (
-              <div className="flex items-center gap-3">
-                <Skeleton className="h-10 w-24 rounded-[14px]" />
-                <Skeleton className="h-10 w-10 rounded-full" />
-              </div>
-            ) : isGuest && isMarathonJoin ? (
-              <p className="text-sm font-medium text-brand-grayFont">
-                <T k="marathons.joinHeader" defaultText="Вход в марафон" />
-              </p>
-            ) : isGuest ? (
-              <>
+            <div className="hidden items-center gap-3 lg:flex">
+              <LanguageSwitcher variant="brand" />
+              {isGuest && !isMarathonJoin && (
                 <Link
-                  href="/login"
-                  className={`${headerGhostLinkClassName} text-brand-black`}
+                  href="/login?role=student"
+                  className={`${headerGhostLinkClassName} text-brand-violet`}
                 >
-                  <T k="header.login" />
+                  <T k="header.imStudent" />
                 </Link>
-                <Link href="/registration" className={headerCtaClassName}>
-                  <T k="header.tryFree" />
-                  <Image
-                    src={FireButtonIcon}
-                    alt=""
-                    aria-hidden
-                    className="hidden size-8 shrink-0 md:block"
-                  />
-                </Link>
-              </>
-            ) : (
-              <>
-                {profile?.isStudent && (
-                  <div className="shrink-0 lg:hidden">
-                    <LanguageSwitcher variant="brand" />
-                  </div>
-                )}
-                <HeaderProfile isStudent={profile?.isStudent} access={access} />
-              </>
-            )}
-            {!profile?.isStudent && (
-              <button
-                type="button"
-                className="flex size-10 shrink-0 touch-manipulation items-center justify-center rounded-[9.6px] bg-brand-gray lg:hidden"
-                aria-label={sidebarIsOpened ? "Close menu" : "Open menu"}
-                aria-expanded={sidebarIsOpened}
-                onClick={() => setSidebarIsOpened((o) => !o)}
-              >
-                <BurgerIcon open={sidebarIsOpened} />
-              </button>
-            )}
+              )}
+            </div>
+            <a
+              href={
+                profile?.studentId
+                  ? `/student-account/${profile?.studentId}`
+                  : "/"
+              }
+              className="flex shrink-0"
+            >
+              <Logo
+                animated={isLanding}
+                className="text-[28.45px] md:text-[34.56px] min-[1200px]:text-[43.2px]"
+              />
+            </a>
+            <div className="flex min-w-0 flex-1 items-center justify-end gap-3 max-[374px]:gap-2 md:gap-[15px] lg:flex-none lg:gap-2">
+              {authIsLoading ? (
+                <div className="flex items-center gap-3">
+                  <Skeleton className="h-10 w-24 rounded-[14px]" />
+                  <Skeleton className="h-10 w-10 rounded-full" />
+                </div>
+              ) : isGuest && isMarathonJoin ? (
+                <p className="text-sm font-medium text-brand-grayFont">
+                  <T k="marathons.joinHeader" defaultText="Вход в марафон" />
+                </p>
+              ) : isGuest ? (
+                <>
+                  <Link
+                    href="/login"
+                    className={`${headerGhostLinkClassName} text-brand-black`}
+                  >
+                    <T k="header.login" />
+                  </Link>
+                  <Link href="/registration" className={headerCtaClassName}>
+                    <T k="header.tryFree" />
+                    <Image
+                      src={FireButtonIcon}
+                      alt=""
+                      aria-hidden
+                      className="hidden size-8 shrink-0 md:block"
+                    />
+                  </Link>
+                </>
+              ) : (
+                <>
+                  {profile?.isStudent && (
+                    <div className="shrink-0 lg:hidden">
+                      <LanguageSwitcher variant="brand" />
+                    </div>
+                  )}
+                  <HeaderProfile isStudent={profile?.isStudent} access={access} />
+                </>
+              )}
+              {!profile?.isStudent && (
+                <button
+                  type="button"
+                  className="flex size-10 shrink-0 touch-manipulation items-center justify-center rounded-[9.6px] bg-brand-gray lg:hidden"
+                  aria-label={sidebarIsOpened ? "Close menu" : "Open menu"}
+                  aria-expanded={sidebarIsOpened}
+                  onClick={() => setSidebarIsOpened((o) => !o)}
+                >
+                  <BurgerIcon open={sidebarIsOpened} />
+                </button>
+              )}
+            </div>
           </div>
         </div>
+        {!profile?.isStudent && profile?.name && (
+          <ContentWrapper>
+            <div className="hidden pt-3 lg:block min-[1200px]:pt-6">
+              <HeaderMenuList />
+            </div>
+          </ContentWrapper>
+        )}
       </div>
       <div className="h-[var(--site-header-h)] lg:hidden"></div>
-      {!profile?.isStudent && profile?.name && (
-        <ContentWrapper>
-          <div className="hidden pt-3 lg:block min-[1200px]:pt-6">
-            <HeaderMenuList />
-          </div>
-        </ContentWrapper>
-      )}
       <SideBar
         isOpened={sidebarIsOpened}
         onClose={() => setSidebarIsOpened(false)}

@@ -2,9 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchGet } from "@/api";
+import { toast } from "react-toastify";
+import i18n from "@/i18n/config";
 import { useDebouncedCallback } from "use-debounce";
 import { closeBoardSession, startBoardSession } from "../api/boardSession";
-import { loadBoardDetail } from "../api/loadBoardContent";
+import {
+  boardSaveToastMessage,
+  isBoardTooLargeHttpStatus,
+  loadBoardDetail,
+  saveBoardDetail,
+} from "../api/loadBoardContent";
 import { BOARD_REALTIME_SAVE_DEBOUNCE_MS } from "../constants";
 import {
   TBoard,
@@ -26,7 +33,16 @@ import {
   snapshotForSave,
   stashAndStripSnapshot,
 } from "../utils/boardFileStore";
-import { saveBoardDetail } from "../api/loadBoardContent";
+
+const BOARD_SAVE_ERROR_TOAST_ID = "board-save-error";
+
+const toastBoardSaveError = (apiMessage: unknown) => {
+  toast(boardSaveToastMessage(apiMessage, i18n.t("boards.saveError")), {
+    type: "error",
+    toastId: BOARD_SAVE_ERROR_TOAST_ID,
+    autoClose: false,
+  });
+};
 
 type TUseBoardRealtimeParams = {
   boardId?: number;
@@ -181,6 +197,12 @@ export const useBoardRealtime = ({
           versionRef.current = Number(saved.json.version || versionRef.current);
           lastSentFingerprintRef.current = fingerprint;
           setSaveStatus("connected");
+          toast.dismiss(BOARD_SAVE_ERROR_TOAST_ID);
+          return;
+        }
+        if (saved && isBoardTooLargeHttpStatus(saved.status)) {
+          setSaveStatus("error");
+          toastBoardSaveError(saved.json);
         }
         return;
       }
@@ -188,6 +210,7 @@ export const useBoardRealtime = ({
       lastSentFingerprintRef.current = fingerprint;
       versionRef.current += 1;
       setSaveStatus("saving");
+      toast.dismiss(BOARD_SAVE_ERROR_TOAST_ID);
       multiplayerBoardSyncAdapter.sendScene(
         currentBoardId,
         prepared.snapshot,
@@ -362,10 +385,19 @@ export const useBoardRealtime = ({
           setSaveStatus("connecting");
           multiplayerBoardSyncAdapter.requestJoin();
         },
-        onError: () => {
-          if (!disposed && !hasInitialSceneRef.current) {
-            setSaveStatus("error");
+        onError: (errorMessage) => {
+          if (disposed) {
+            return;
           }
+          if (!hasInitialSceneRef.current) {
+            setSaveStatus("error");
+            return;
+          }
+          if (errorMessage === "WebSocket error") {
+            return;
+          }
+          setSaveStatus("error");
+          toastBoardSaveError(errorMessage);
         },
       });
 

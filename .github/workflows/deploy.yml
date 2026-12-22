@@ -41,6 +41,9 @@ jobs:
       # image and video on each deploy. --checksum skips identical files.
       # .next/cache is the webpack build cache (hundreds of MB, always dirty)
       # and is not used by `next start`.
+      # Keep previous hashed .next/static chunks: rsync --delete still cleans
+      # the app tree, but old tabs can request /_next/static URLs from the
+      # previous HTML/JS. New hashed files are synced without --delete.
       - name: Deploy changed files
         run: |
           set -eu
@@ -56,8 +59,13 @@ jobs:
             --exclude '.env' \
             --exclude 'node_modules' \
             --exclude '.next/cache' \
+            --exclude '.next/static' \
             --exclude '.deploy-deps-hash' \
             ./ "$DEST/"
+
+          rsync -azc --stats \
+            -e "$RSH" \
+            ./.next/static/ "$DEST/.next/static/"
 
           # npm ci rewrites every file in node_modules, so a normal rsync would
           # send the whole tree whenever dependencies did not change.

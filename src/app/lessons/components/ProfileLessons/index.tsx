@@ -125,6 +125,12 @@ type TProps = {
 
 const HOMEWORK_TAG = "Homework";
 
+export function hasRenderableLessonId<T extends { id?: unknown }>(
+  row: T | null | undefined,
+): row is T {
+  return row != null && row.id != null && row.id !== "";
+}
+
 type TLessonsTabIndex =
   | "userLessons"
   | "savedLessons"
@@ -598,24 +604,29 @@ export const ProfileLessons = (props: TProps) => {
   ]);
 
   const lessonsToRender = useMemo(() => {
+    const lessonRows = (lessons || []).filter(hasRenderableLessonId);
+    const courseLessonRows = (courseLessons || []).filter(hasRenderableLessonId);
+    const catalogRows = (catalogItems || []).filter(hasRenderableLessonId);
+    const courseRows = (courses || []).filter(hasRenderableLessonId);
+
     // 1. Приоритетный режим: просмотр конкретного курса
     if (currentCourse) {
-      return courseLessons;
+      return courseLessonRows;
     }
 
     // Catalog v2: keep "Мои уроки" / "Мои курсы" split at root.
     // Inside a folder both types can appear (folders hold mixed content).
     if (useCatalogMode) {
       if (currentFolderId != null) {
-        return catalogItems as unknown as TLesson[];
+        return catalogRows as unknown as TLesson[];
       }
       if (tabIndex === "userCourses") {
-        return catalogItems.filter(
+        return catalogRows.filter(
           (item) => item.type === "course",
         ) as unknown as TLesson[];
       }
       // userLessons / school library root: folders + lessons only
-      return catalogItems.filter(
+      return catalogRows.filter(
         (item) => item.type === "folder" || item.type === "lesson",
       ) as unknown as TLesson[];
     }
@@ -627,7 +638,7 @@ export const ProfileLessons = (props: TProps) => {
         return [];
       }
       if (studentTabIndex === "courses") {
-        return courses as unknown as TLesson[];
+        return courseRows as unknown as TLesson[];
       }
       const folderLessonIds = new Set(
         studentFolders.flatMap((f) =>
@@ -641,27 +652,29 @@ export const ProfileLessons = (props: TProps) => {
               ?.lesson_ids || []
           ).map((id) => Number(id)),
         );
-        return lessons.filter((l) => ids.has(Number(l.id)));
+        return lessonRows.filter((l) => ids.has(Number(l.id)));
       }
       if (studentFolders.length) {
         return [
-          ...studentFolders.map((f) => ({ ...f, type: "folder" as const })),
-          ...lessons.filter((l) => !folderLessonIds.has(Number(l.id))),
+          ...studentFolders
+            .filter(hasRenderableLessonId)
+            .map((f) => ({ ...f, type: "folder" as const })),
+          ...lessonRows.filter((l) => !folderLessonIds.has(Number(l.id))),
         ] as unknown as TLesson[];
       }
-      return lessons;
+      return lessonRows;
     }
 
     // 3. Режим для учителя
     switch (tabIndex) {
       case "userCourses":
-        return courses.filter((c) => c.user_id !== 1);
+        return courseRows.filter((c) => c.user_id !== 1);
       case "2easyCourses":
-        return courses.filter((c) => c.user_id === 1);
+        return courseRows.filter((c) => c.user_id === 1);
       case "userLessons":
-        return lessons.filter((l) => l.user_id !== 1);
+        return lessonRows.filter((l) => l.user_id !== 1);
       default:
-        return lessons.filter((l) => l.user_id === 1);
+        return lessonRows.filter((l) => l.user_id === 1);
     }
   }, [
     isTeacher,
@@ -700,6 +713,7 @@ export const ProfileLessons = (props: TProps) => {
       return tabs;
     }
     const lessonsTags = lessonsToRender
+      .filter(hasRenderableLessonId)
       .map((l) => {
         return l?.tags?.split(", ") || [];
       })
@@ -718,7 +732,7 @@ export const ProfileLessons = (props: TProps) => {
   }, [tabsToRender, tabIndex, i18n.language]);
 
   const filteredLessons = useMemo(() => {
-    let res = lessonsToRender;
+    let res = (lessonsToRender || []).filter(hasRenderableLessonId);
     const effectiveFilterTab =
       i18n.language === "en" &&
       activeFilterTab.trim().toLowerCase() === "tutorial"
@@ -1226,7 +1240,7 @@ export const ProfileLessons = (props: TProps) => {
                     }
                   : (relation_id, status, lesson_id, s_id) => {
                       changeLessonStatus(relation_id, status, lesson_id, s_id).then(() => {
-                        getCourseLessons(currentCourse.id, studentId);
+                        getLessons();
                       });
                     }
             }

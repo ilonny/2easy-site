@@ -51,6 +51,12 @@ export const MainDelivery = () => {
     let stickyTop = 0;
     let scale = 1;
     let frame = 0;
+    let measureFrame = 0;
+    let lastWide: boolean | null = null;
+    let lastStickyHeight = -1;
+    let lastDistance = -1;
+    let lastStickyTop = "";
+    let lastOuterHeight = "";
 
     const update = () => {
       frame = 0;
@@ -61,13 +67,21 @@ export const MainDelivery = () => {
     };
 
     const measure = () => {
+      measureFrame = 0;
       if (!wide.matches) {
+        if (lastWide === false) return;
+        lastWide = false;
+        lastStickyHeight = -1;
+        lastDistance = -1;
+        lastStickyTop = "";
+        lastOuterHeight = "";
         distance = 0;
         outer.style.height = "";
         sticky.style.top = "";
         track.style.transform = "";
         return;
       }
+      lastWide = true;
       scale = getRenderScale(sticky);
       distance = Math.max(0, track.scrollWidth - viewport.clientWidth);
       const height = sticky.offsetHeight;
@@ -76,24 +90,44 @@ export const MainDelivery = () => {
       const headerHeight = getSiteHeaderHeight();
       const freeHeight = viewportHeight - headerHeight;
       stickyTop = headerHeight + Math.max(0, (freeHeight - height) / 2);
-      sticky.style.top = `${stickyTop}px`;
-      outer.style.height = `${height + distance}px`;
+      const nextStickyTop = `${stickyTop}px`;
+      const nextOuterHeight = `${height + distance}px`;
+      const sizeUnchanged =
+        height === lastStickyHeight && distance === lastDistance;
+      if (sizeUnchanged && nextStickyTop === lastStickyTop && nextOuterHeight === lastOuterHeight) {
+        update();
+        return;
+      }
+      lastStickyHeight = height;
+      lastDistance = distance;
+      if (lastStickyTop !== nextStickyTop) {
+        lastStickyTop = nextStickyTop;
+        sticky.style.top = nextStickyTop;
+      }
+      if (lastOuterHeight !== nextOuterHeight) {
+        lastOuterHeight = nextOuterHeight;
+        outer.style.height = nextOuterHeight;
+      }
       update();
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update);
     };
+    const scheduleMeasure = () => {
+      if (!measureFrame) measureFrame = requestAnimationFrame(measure);
+    };
 
     // The landing zoom updates on resize too, so measure on the next frame.
-    const onResize = () => requestAnimationFrame(measure);
+    const onResize = () => scheduleMeasure();
 
     measure();
-    const resizeObserver = new ResizeObserver(measure);
+    const resizeObserver = new ResizeObserver(scheduleMeasure);
     resizeObserver.observe(sticky);
     window.addEventListener("resize", onResize);
     window.addEventListener("scroll", schedule, { passive: true });
     return () => {
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(measureFrame);
       resizeObserver.disconnect();
       window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", schedule);

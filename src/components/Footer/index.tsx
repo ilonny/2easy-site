@@ -28,6 +28,7 @@ export const Footer = () => {
   const pathname = usePathname();
   const { profile } = useContext(AuthContext);
   const footerRef = useRef<HTMLElement>(null);
+  const pinMeasureRef = useRef<HTMLDivElement>(null);
   const [canPin, setCanPin] = useState(false);
 
   const showMarketingFooter =
@@ -43,38 +44,51 @@ export const Footer = () => {
   useEffect(() => {
     if (!showMarketingFooter) return;
     const footer = footerRef.current;
-    if (!footer) return;
+    const pinMeasure = pinMeasureRef.current;
+    if (!footer || !pinMeasure) return;
     const root = document.documentElement;
     const readPx = (name: string) => {
       const value = parseFloat(getComputedStyle(root).getPropertyValue(name));
       return Number.isFinite(value) ? value : 0;
     };
-    const update = () => {
+    let frame = 0;
+    let lastCanPin: boolean | null = null;
+    const apply = () => {
+      frame = 0;
       const scale = getClientScale(footer);
       // `--site-chrome-h` is a calc() and does not parse to pixels.
       // Header and the app banner sit above the page sheet, so a footer that
       // fits the raw viewport can still poke out underneath them.
       const chrome = readPx("--site-header-h") + readPx("--app-install-banner-h");
-      setCanPin(
+      const nextCanPin =
         footer.getBoundingClientRect().height * scale <=
-          window.innerHeight - chrome * scale,
-      );
+        window.innerHeight - chrome * scale;
+      if (lastCanPin === nextCanPin) return;
+      lastCanPin = nextCanPin;
+      setCanPin(nextCanPin);
     };
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(footer);
-    const header = document.querySelector("header");
-    if (header) observer.observe(header);
-    const styleObserver = new MutationObserver(update);
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(apply);
+    };
+    apply();
+    const observer = new ResizeObserver(schedule);
+    // Observe inner content, not the footer whose sticky/relative class can
+    // change after setCanPin. Pinning must not resize the observed node.
+    observer.observe(pinMeasure);
+    // Header root height includes the --site-header-h spacer; watch the bar.
+    const headerBar = document.querySelector(".site-header-bar");
+    if (headerBar) observer.observe(headerBar);
+    const styleObserver = new MutationObserver(schedule);
     styleObserver.observe(root, {
       attributes: true,
       attributeFilter: ["style"],
     });
-    window.addEventListener("resize", update);
+    window.addEventListener("resize", schedule);
     return () => {
+      if (frame) cancelAnimationFrame(frame);
       observer.disconnect();
       styleObserver.disconnect();
-      window.removeEventListener("resize", update);
+      window.removeEventListener("resize", schedule);
     };
   }, [pathname, showMarketingFooter]);
 
@@ -124,6 +138,7 @@ export const Footer = () => {
       className={`${canPin ? "sticky bottom-0" : "relative"} z-0 -mt-10 lg:-mt-[60px]`}
     >
       <div
+        ref={pinMeasureRef}
         className="relative overflow-hidden pt-10 lg:pt-[60px]"
         style={{
           background:
