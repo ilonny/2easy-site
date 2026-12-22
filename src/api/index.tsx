@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getTokenFromLocalStorage } from "@/auth/utils";
 import { toast } from "react-toastify";
 import { unauthorizedRedirectPath } from "@/app/marathons/lib/paths";
+import { captureClientError } from "@/lib/sentry";
 
 export const ApiProvider = ({ children }) => {
   const [client] = useState(
@@ -182,6 +183,7 @@ const safeFetch = async (
     if ((error as DOMException)?.name === "AbortError") {
       throw error;
     }
+    captureClientError(error, { source: "network", url: String(input) });
     return {
       ok: false,
       status: 0,
@@ -223,6 +225,12 @@ export const checkResponse = (
       window.location.pathname = nextPath;
     }
     return;
+  }
+  if ((res?.status || 0) >= 500 || res?.status === 0) {
+    captureClientError(new Error(res?.message || "API server error"), {
+      source: "api",
+      status: res?.status,
+    });
   }
   if (skipToast) {
     return;

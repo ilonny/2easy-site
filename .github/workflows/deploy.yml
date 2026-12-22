@@ -23,6 +23,15 @@ jobs:
       - run: chmod 600 "$HOME/.ssh/key"
       # Build
       - run: cd ./ && npm ci --legacy-peer-deps && npm run build
+        env:
+          NEXT_PUBLIC_SENTRY_DSN: ${{ secrets.NEXT_PUBLIC_SENTRY_DSN }}
+          SENTRY_DSN: ${{ secrets.NEXT_PUBLIC_SENTRY_DSN }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_URL: ${{ secrets.SENTRY_URL }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: 2easy-site
+          SENTRY_ENVIRONMENT: production
+          SENTRY_RELEASE: ${{ github.sha }}
       # - run: cd ./frontend && npm ci --legacy-peer-deps && npm run build
       # - run: cd ./site && yarn && npm run build
       # Deploy only files whose contents changed.

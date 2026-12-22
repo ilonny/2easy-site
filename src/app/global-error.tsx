@@ -1,5 +1,9 @@
 "use client";
 
+import { useEffect } from "react";
+import { captureClientError } from "@/lib/sentry";
+import { reportClientError } from "@/utils/reportClientError";
+
 export default function GlobalError({
   error,
   reset,
@@ -7,7 +11,17 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  console.error("[app/global-error]", error);
+  useEffect(() => {
+    console.error("[app/global-error]", error);
+    captureClientError(error, { boundary: "app/global-error" });
+    reportClientError({
+      message: error.message,
+      stack: error.stack,
+      name: error.name,
+      digest: error.digest,
+      source: "global-error",
+    });
+  }, [error]);
 
   return (
     <html lang="ru">

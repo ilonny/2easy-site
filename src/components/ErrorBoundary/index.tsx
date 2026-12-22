@@ -1,6 +1,8 @@
 "use client";
 
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { captureClientError } from "@/lib/sentry";
+import { reportClientError } from "@/utils/reportClientError";
 
 type Props = {
   children: ReactNode;
@@ -20,6 +22,14 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error("[ErrorBoundary]", error, errorInfo);
+    captureClientError(error, { boundary: "ErrorBoundary" });
+    reportClientError({
+      message: error.message,
+      stack: error.stack,
+      name: error.name,
+      source: "error-boundary",
+      componentStack: errorInfo.componentStack,
+    });
   }
 
   private handleRetry = () => {

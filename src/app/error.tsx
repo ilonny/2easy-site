@@ -1,5 +1,9 @@
 "use client";
 
+import { useEffect } from "react";
+import { captureClientError } from "@/lib/sentry";
+import { reportClientError } from "@/utils/reportClientError";
+
 export default function Error({
   error,
   reset,
@@ -7,7 +11,17 @@ export default function Error({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  console.error("[app/error]", error);
+  useEffect(() => {
+    console.error("[app/error]", error);
+    captureClientError(error, { boundary: "app/error" });
+    reportClientError({
+      message: error.message,
+      stack: error.stack,
+      name: error.name,
+      digest: error.digest,
+      source: "app-error",
+    });
+  }, [error]);
 
   return (
     <div className="mx-auto flex min-h-[50vh] max-w-lg flex-col items-center justify-center gap-4 px-4 py-16 text-center">

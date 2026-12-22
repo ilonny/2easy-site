@@ -2,6 +2,7 @@
 import { createContext, useEffect, useMemo, useState } from "react";
 import { readFromLocalStorage } from "../utils";
 import { TProfile } from "../types";
+import { setSentryUser } from "@/lib/sentry";
 
 type TContextValue = {
   isAuthorized: boolean;
@@ -37,10 +38,17 @@ export const AuthContextProvider = ({
     const profile = readFromLocalStorage("profile");
     setAuthIsLoading(false);
     if (profile) {
-      setProfile(JSON.parse(profile));
+      const parsed = JSON.parse(profile);
+      setProfile(parsed);
+      setSentryUser(parsed);
       return;
     }
+    setSentryUser(undefined);
   }, []);
+
+  useEffect(() => {
+    setSentryUser(profile);
+  }, [profile]);
   return (
     <AuthContext.Provider
       value={{

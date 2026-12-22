@@ -22,6 +22,7 @@ import { CookieConsent } from "@/components/CookieConsent";
 import { AppInstallBanner } from "@/components/AppInstallBanner";
 import { I18nProvider } from "@/i18n/I18nProvider";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { ClientErrorListener } from "@/components/ClientErrorListener";
 import {
   GlobalVideoCallShell,
   VideoCallProvider,
@@ -51,6 +52,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${manrope.className} antialiased`}>
+        <ClientErrorListener />
         <ApiProvider>
           <NextUIProvider>
             <I18nProvider>
