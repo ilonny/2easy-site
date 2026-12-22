@@ -357,6 +357,9 @@ class LessonMediaSyncClient {
     if (!this.lessonId || gen !== this.generation) return;
     const ws = new WebSocket(wsUrl(this.lessonId, this.sessionId));
     this.ws = ws;
+    void import("@/lib/otel/actions").then(({ traceUserAction }) => {
+      traceUserAction("ws.connect", { "ws.path": "/api/lesson/media/ws" });
+    });
     this.ready = false;
 
     ws.onopen = () => {

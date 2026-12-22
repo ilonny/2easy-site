@@ -152,6 +152,9 @@ export const openSupportWs = (handlers: {
   const ws = new WebSocket(
     `${base}/api/support/ws?token=${encodeURIComponent(token || "")}`,
   );
+  void import("@/lib/otel/actions").then(({ traceUserAction }) => {
+    traceUserAction("ws.connect", { "ws.path": "/api/support/ws" });
+  });
   ws.onmessage = (ev) => {
     try {
       handlers.onEvent(JSON.parse(String(ev.data)));

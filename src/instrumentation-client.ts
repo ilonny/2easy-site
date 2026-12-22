@@ -6,4 +6,8 @@ Sentry.init({
   tunnel: "/monitoring",
 });
 
+void import("./lib/otel/browser").then(({ initBrowserOtel }) => {
+  initBrowserOtel();
+});
+
 export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;

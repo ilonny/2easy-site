@@ -32,6 +32,8 @@ jobs:
           SENTRY_PROJECT: 2easy-site
           SENTRY_ENVIRONMENT: production
           SENTRY_RELEASE: ${{ github.sha }}
+          OTEL_EXPORTER_OTLP_ENDPOINT: http://127.0.0.1:4318
+          OTEL_SERVICE_NAME: 2easy-site
       # - run: cd ./frontend && npm ci --legacy-peer-deps && npm run build
       # - run: cd ./site && yarn && npm run build
       # Deploy only files whose contents changed.

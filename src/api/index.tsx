@@ -6,6 +6,8 @@ import { getTokenFromLocalStorage } from "@/auth/utils";
 import { toast } from "react-toastify";
 import { unauthorizedRedirectPath } from "@/app/marathons/lib/paths";
 import { captureClientError } from "@/lib/sentry";
+import { injectTraceHeaders } from "@/lib/otel/headers";
+import { getOrCreateSessionId } from "@/lib/otel/session";
 
 export const ApiProvider = ({ children }) => {
   const [client] = useState(
@@ -83,6 +85,13 @@ const mapHeaders = (params: TParams) => {
   headers.append("Content-Type", "application/json");
   // Advertise catalog v2 capability; server v2 routes are path-based and do not require this.
   headers.append("X-Client-Catalog", "v2");
+  const sessionId = getOrCreateSessionId();
+  if (sessionId) headers.append("X-Session-Id", sessionId);
+  try {
+    injectTraceHeaders(headers);
+  } catch {
+    // Tracing must not break API calls.
+  }
   if (isSecure) {
     const token = getTokenFromLocalStorage();
     headers.append("Authorization", `Bearer ${token || ""}`);

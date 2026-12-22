@@ -85,6 +85,9 @@ export class MultiplayerBoardSyncAdapter implements IBoardRealtimeAdapter {
 
       const ws = new WebSocket(getBoardWsUrl(this.boardId));
       this.ws = ws;
+      void import("@/lib/otel/actions").then(({ traceUserAction }) => {
+        traceUserAction("ws.connect", { "ws.path": "/api/board/ws" });
+      });
 
       ws.onopen = () => {
         this.callbacks.onConnectionChange?.(true);

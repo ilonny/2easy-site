@@ -23,6 +23,7 @@ import { AppInstallBanner } from "@/components/AppInstallBanner";
 import { I18nProvider } from "@/i18n/I18nProvider";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ClientErrorListener } from "@/components/ClientErrorListener";
+import { OtelBootstrap } from "@/lib/otel/OtelBootstrap";
 import {
   GlobalVideoCallShell,
   VideoCallProvider,
@@ -53,6 +54,7 @@ export default function RootLayout({
     <html lang="en">
       <body className={`${manrope.className} antialiased`}>
         <ClientErrorListener />
+        <OtelBootstrap />
         <ApiProvider>
           <NextUIProvider>
             <I18nProvider>

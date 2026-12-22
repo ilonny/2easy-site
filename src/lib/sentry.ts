@@ -36,6 +36,7 @@ export const sentryInitOptions = {
   enabled: true,
   environment: process.env.SENTRY_ENVIRONMENT || process.env.NODE_ENV,
   tracesSampleRate: 0,
+  skipOpenTelemetrySetup: true,
   sendDefaultPii: false,
   beforeSend(event: Sentry.ErrorEvent) {
     return scrubSentryEvent(event);

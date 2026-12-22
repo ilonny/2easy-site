@@ -3,6 +3,8 @@ import { createContext, useEffect, useMemo, useState } from "react";
 import { readFromLocalStorage } from "../utils";
 import { TProfile } from "../types";
 import { setSentryUser } from "@/lib/sentry";
+import { setOtelUser } from "@/lib/otel/user";
+import { traceUserAction } from "@/lib/otel/actions";
 
 type TContextValue = {
   isAuthorized: boolean;
@@ -41,13 +43,19 @@ export const AuthContextProvider = ({
       const parsed = JSON.parse(profile);
       setProfile(parsed);
       setSentryUser(parsed);
+      setOtelUser(parsed);
       return;
     }
     setSentryUser(undefined);
+    setOtelUser(null);
   }, []);
 
   useEffect(() => {
     setSentryUser(profile);
+    setOtelUser(profile);
+    if (profile?.login || profile?.id || profile?.studentId) {
+      traceUserAction("auth.session");
+    }
   }, [profile]);
   return (
     <AuthContext.Provider

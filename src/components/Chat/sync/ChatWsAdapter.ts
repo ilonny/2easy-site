@@ -70,6 +70,9 @@ export class ChatWsAdapter {
         ),
       );
       this.ws = ws;
+      void import("@/lib/otel/actions").then(({ traceUserAction }) => {
+        traceUserAction("ws.connect", { "ws.path": "/api/chat/ws" });
+      });
 
       ws.onopen = () => {
         if (gen !== this.connectionGen || this.ws !== ws) {
