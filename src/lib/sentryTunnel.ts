@@ -1,5 +1,8 @@
 const ALLOWED_PROJECT_IDS = new Set(["2"]);
-const ALLOWED_PUBLIC_KEYS = new Set(["8c7681b1-428f-4f0d-871a-f239199d293b"]);
+const ALLOWED_PUBLIC_KEYS = new Set([
+  "8c7681b1428f4f0d871af239199d293b",
+  "8c7681b1-428f-4f0d-871a-f239199d293b",
+]);
 
 export type TParsedEnvelope = {
   projectId: string;

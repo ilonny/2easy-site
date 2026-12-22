@@ -32,7 +32,7 @@ export const sentryInitOptions = {
   dsn:
     process.env.NEXT_PUBLIC_SENTRY_DSN ||
     process.env.SENTRY_DSN ||
-    "https://8c7681b1-428f-4f0d-871a-f239199d293b@errors.2easyeng.ru/2",
+    "https://8c7681b1428f4f0d871af239199d293b@errors.2easyeng.ru/2",
   enabled: true,
   environment: process.env.SENTRY_ENVIRONMENT || process.env.NODE_ENV,
   tracesSampleRate: 0,

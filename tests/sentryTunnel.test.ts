@@ -7,12 +7,12 @@ import {
 
 test("parses site envelope DSN and allows only the site project", () => {
   const body = `${JSON.stringify({
-    dsn: "https://8c7681b1-428f-4f0d-871a-f239199d293b@errors.2easyeng.ru/2",
+    dsn: "https://8c7681b1428f4f0d871af239199d293b@errors.2easyeng.ru/2",
   })}\n{"type":"event"}`;
   const parsed = parseSentryEnvelope(body);
   assert.deepEqual(parsed, {
     projectId: "2",
-    publicKey: "8c7681b1-428f-4f0d-871a-f239199d293b",
+    publicKey: "8c7681b1428f4f0d871af239199d293b",
   });
   assert.equal(isAllowedSentryEnvelope(parsed), true);
 });
