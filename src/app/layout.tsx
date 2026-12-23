@@ -30,6 +30,10 @@ import {
 } from "@/components/VideoCall";
 import { NavigationProgress } from "@/components/NavigationProgress";
 import { WorkspaceFromUrlProvider } from "@/app/school/lib/WorkspaceFromUrlProvider";
+import { ChunkLoadRecovery } from "@/components/ChunkLoadRecovery";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export const metadata: Metadata = {
   title: "2EASY Interactive",
@@ -54,6 +58,7 @@ export default function RootLayout({
     <html lang="en">
       <body className={`${manrope.className} antialiased`}>
         <ClientErrorListener />
+        <ChunkLoadRecovery />
         <OtelBootstrap />
         <ApiProvider>
           <NextUIProvider>

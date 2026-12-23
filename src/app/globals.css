@@ -2,6 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Keep viewport width stable when header/banner measurement toggles the
+   page scrollbar. Width jumps otherwise retrigger ResizeObserver loops. */
+html {
+  scrollbar-gutter: stable;
+}
+
 @layer components {
   /* Заголовки блоков заданий (превью): согласованы с уроком, мельче на мобиле */
   .exercise-view-title {

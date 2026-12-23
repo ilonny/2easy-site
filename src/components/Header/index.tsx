@@ -137,13 +137,23 @@ export const Header = () => {
       const pinnedHeight = desktop.matches
         ? root.offsetHeight
         : bar.offsetHeight;
-      setHeaderH(`${pinnedHeight}px`);
+      setHeaderH(`${Math.round(pinnedHeight)}px`);
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(apply);
     };
 
     apply();
+    // Unpinned lesson/editor chrome publishes 0px and does not observe.
+    // Observing while lesson sticky nodes consume --site-header-h retriggers
+    // layout; opening the mobile menu flips headerScrollsAway and re-runs.
+    if (headerScrollsAway) {
+      return () => {
+        if (frame) cancelAnimationFrame(frame);
+        docStyle.removeProperty("--site-header-h");
+        docStyle.removeProperty("--site-header-extra-h");
+      };
+    }
     const resizeObserver = new ResizeObserver(schedule);
     // Observe the measured content, never the header root (root height includes
     // the mobile spacer whose height is --site-header-h).

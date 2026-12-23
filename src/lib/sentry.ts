@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/nextjs";
+import { isExtensionOriginSentryEvent } from "@/utils/reportClientError";
 
 const SENSITIVE_KEYS = new Set([
   "password",
@@ -7,6 +8,8 @@ const SENSITIVE_KEYS = new Set([
   "access_token",
   "refresh_token",
 ]);
+
+export { isExtensionOriginSentryEvent };
 
 export const scrubSentryEvent = <T extends Sentry.Event>(event: T): T => {
   if (event.request) {
@@ -38,7 +41,13 @@ export const sentryInitOptions = {
   tracesSampleRate: 0,
   skipOpenTelemetrySetup: true,
   sendDefaultPii: false,
-  beforeSend(event: Sentry.ErrorEvent) {
+  beforeSend(
+    event: Sentry.ErrorEvent,
+    hint?: { originalException?: unknown },
+  ) {
+    if (isExtensionOriginSentryEvent(event, hint?.originalException)) {
+      return null;
+    }
     return scrubSentryEvent(event);
   },
 };

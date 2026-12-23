@@ -117,7 +117,14 @@ export const VideoPlayer: FC<TProps> = ({ src, title, className, sync = null }) 
     const v = videoRef.current;
     if (!v) return;
     if (v.paused) {
-      void v.play();
+      void v.play().catch(() => {
+        setPlaying(false);
+        setShowControls(true);
+        if (hideTimerRef.current) {
+          clearTimeout(hideTimerRef.current);
+          hideTimerRef.current = null;
+        }
+      });
     } else {
       v.pause();
     }

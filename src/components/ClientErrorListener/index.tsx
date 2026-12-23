@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect } from "react";
-import { reportClientError } from "@/utils/reportClientError";
+import {
+  buildWindowErrorLocationStack,
+  hasUsableErrorStack,
+  isBrowserExtensionOrigin,
+  reportClientError,
+} from "@/utils/reportClientError";
 
 const INGEST_PATH = "/client-errors";
 
@@ -43,8 +48,12 @@ export const ClientErrorListener = () => {
       try {
         const error = event.error;
         if (isIngestFailure(event.filename, event.message, error)) return;
+        if (isBrowserExtensionOrigin(event.filename)) return;
 
-        if (error instanceof Error) {
+        const errorStack = hasUsableErrorStack(error) ? error.stack : undefined;
+        if (isBrowserExtensionOrigin(errorStack)) return;
+
+        if (hasUsableErrorStack(error)) {
           reportClientError({
             message: error.message || event.message,
             stack: error.stack,
@@ -58,6 +67,12 @@ export const ClientErrorListener = () => {
           message:
             coerceMessage(event.message, "") ||
             coerceMessage(error, "Client error"),
+          stack: buildWindowErrorLocationStack(
+            event.filename,
+            event.lineno,
+            event.colno,
+          ),
+          name: error instanceof Error ? error.name : undefined,
           source: "window-error",
         });
       } catch {
@@ -69,6 +84,14 @@ export const ClientErrorListener = () => {
       try {
         const reason = event.reason;
         if (isIngestFailure(reason)) return;
+
+        const reasonStack =
+          reason instanceof Error
+            ? reason.stack
+            : reason && typeof reason === "object" && "stack" in reason
+              ? (reason as { stack?: unknown }).stack
+              : undefined;
+        if (isBrowserExtensionOrigin(reasonStack)) return;
 
         if (reason instanceof Error) {
           reportClientError({

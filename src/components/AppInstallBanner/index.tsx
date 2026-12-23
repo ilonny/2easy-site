@@ -80,7 +80,7 @@ export const AppInstallBanner = () => {
     let lastHeight = "";
     const apply = () => {
       frame = 0;
-      const nextHeight = `${el.offsetHeight}px`;
+      const nextHeight = `${Math.round(el.offsetHeight)}px`;
       if (lastHeight === nextHeight) return;
       lastHeight = nextHeight;
       root.style.setProperty("--app-install-banner-h", nextHeight);

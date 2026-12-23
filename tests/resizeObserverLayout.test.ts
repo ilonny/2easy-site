@@ -12,6 +12,7 @@ const deliverySource = readSrc("src/components/MainDelivery/index.tsx");
 const imageDrawSource = readSrc(
   "src/app/editor/components/view/ImageDraw/ImageDrawOverlay.tsx",
 );
+const globalsCssSource = readSrc("src/app/globals.css");
 const reportClientErrorSource = readSrc("src/utils/reportClientError.ts");
 const clientErrorListenerSource = readSrc(
   "src/components/ClientErrorListener/index.tsx",
@@ -55,6 +56,23 @@ test("header observes measured content and still publishes --site-header-h", () 
 test("header writes CSS variables only when the measured value changed", () => {
   assert.match(headerSource, /if \(lastHeaderH === value\) return/);
   assert.match(headerSource, /if \(lastExtraH === value\) return/);
+  assert.match(headerSource, /Math\.round\(pinnedHeight\)/);
+});
+
+test("unpinned lesson/editor header publishes 0px and does not observe", () => {
+  assert.match(headerSource, /if \(headerScrollsAway\) \{/);
+  const unpinnedReturn = headerSource.indexOf("if (headerScrollsAway) {");
+  const observeIndex = headerSource.indexOf("resizeObserver.observe(measureEl)");
+  assert.ok(unpinnedReturn > 0);
+  assert.ok(observeIndex > unpinnedReturn);
+  assert.match(
+    headerSource,
+    /if \(headerScrollsAway\) \{\s*return \(\) => \{/,
+  );
+});
+
+test("document scrollbar gutter stays stable so measure writes cannot toggle width", () => {
+  assert.match(globalsCssSource, /scrollbar-gutter:\s*stable/);
 });
 
 test("footer pins only when the boolean changes and does not observe the pinned footer", () => {
@@ -68,6 +86,7 @@ test("footer pins only when the boolean changes and does not observe the pinned 
 
 test("banner, landing measure, and image draw skip unchanged sizes", () => {
   assert.match(bannerSource, /if \(lastHeight === nextHeight\) return/);
+  assert.match(bannerSource, /Math\.round\(el\.offsetHeight\)/);
   assert.match(bannerSource, /setProperty\("--app-install-banner-h"/);
   assert.match(deliverySource, /height === lastStickyHeight/);
   assert.match(deliverySource, /distance === lastDistance/);

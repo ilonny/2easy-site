@@ -51,6 +51,13 @@ const FIELD_CAPS = {
 
 const INGEST_MARKERS = ["/api/client-errors", "/client-errors"] as const;
 
+export const BROWSER_EXTENSION_URL_SCHEMES = [
+  "chrome-extension://",
+  "moz-extension://",
+  "safari-extension://",
+  "safari-web-extension://",
+] as const;
+
 let reporting = false;
 let inFlight: Promise<void> = Promise.resolve();
 const recentKeys = new Map<string, number>();
@@ -113,6 +120,85 @@ export const isIngestRelatedClientError = (
   containsIngestMarker(input.stack) ||
   containsIngestMarker(input.name) ||
   containsIngestMarker(input.url);
+
+export const isBrowserExtensionOrigin = (value: unknown): boolean => {
+  if (typeof value !== "string" || !value) return false;
+  const lower = value.toLowerCase();
+  return BROWSER_EXTENSION_URL_SCHEMES.some((scheme) => lower.includes(scheme));
+};
+
+export const hasUsableErrorStack = (error: unknown): error is Error =>
+  error instanceof Error &&
+  typeof error.stack === "string" &&
+  Boolean(error.stack.trim());
+
+export const buildWindowErrorLocationStack = (
+  filename?: unknown,
+  lineno?: unknown,
+  colno?: unknown,
+): string | undefined => {
+  const parts: string[] = [];
+  if (typeof filename === "string" && filename.trim()) {
+    parts.push(filename.trim());
+  }
+  if (typeof lineno === "number" && Number.isFinite(lineno)) {
+    parts.push(String(lineno));
+  }
+  if (typeof colno === "number" && Number.isFinite(colno)) {
+    parts.push(String(colno));
+  }
+  return parts.length ? parts.join(":") : undefined;
+};
+
+type TSentryFrame = {
+  filename?: string;
+  abs_path?: string;
+};
+
+type TSentryStacktrace = {
+  frames?: TSentryFrame[];
+};
+
+type TSentryLikeEvent = {
+  exception?: {
+    values?: Array<{
+      stacktrace?: TSentryStacktrace;
+    }>;
+  };
+  threads?: {
+    values?: Array<{
+      stacktrace?: TSentryStacktrace;
+    }>;
+  };
+};
+
+const frameIsExtensionOrigin = (frame: TSentryFrame | undefined): boolean =>
+  isBrowserExtensionOrigin(frame?.filename) ||
+  isBrowserExtensionOrigin(frame?.abs_path);
+
+const stacktraceIsExtensionOrigin = (
+  stacktrace: TSentryStacktrace | undefined,
+): boolean =>
+  Boolean(stacktrace?.frames?.some((frame) => frameIsExtensionOrigin(frame)));
+
+export const isExtensionOriginSentryEvent = (
+  event: TSentryLikeEvent,
+  originalException?: unknown,
+): boolean => {
+  for (const value of event.exception?.values ?? []) {
+    if (stacktraceIsExtensionOrigin(value.stacktrace)) return true;
+  }
+
+  for (const thread of event.threads?.values ?? []) {
+    if (stacktraceIsExtensionOrigin(thread.stacktrace)) return true;
+  }
+
+  if (originalException instanceof Error) {
+    return isBrowserExtensionOrigin(originalException.stack);
+  }
+
+  return false;
+};
 
 export const buildClientErrorPayload = (
   input: TReportClientErrorInput,
@@ -360,6 +446,7 @@ export const reportClientError = (
     if (typeof window === "undefined") return;
     if (reporting) return;
     if (isIngestRelatedClientError(input)) return;
+    if (isBrowserExtensionOrigin(input.stack)) return;
 
     reporting = true;
     inFlight = sendReport(input, deps)

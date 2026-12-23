@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 import {
   glitchtipEnvelopeUrlWithQuery,
+  glitchtipProductionFallbackUrl,
+  glitchtipSentryAuthHeader,
   isAllowedSentryEnvelope,
   parseSentryEnvelope,
 } from "@/lib/sentryTunnel";
@@ -15,10 +17,13 @@ export async function POST(req: NextRequest) {
     return new Response("Invalid envelope", { status: 400 });
   }
 
-  const targets = [glitchtipEnvelopeUrlWithQuery(parsed.projectId, req.nextUrl.search)];
+  const search = req.nextUrl.search;
+  const targets = [
+    glitchtipEnvelopeUrlWithQuery(parsed.projectId, parsed.publicKey, search),
+  ];
   if (process.env.NODE_ENV === "production") {
     targets.unshift(
-      `http://127.0.0.1:8000/api/${parsed.projectId}/envelope/${req.nextUrl.search || ""}`,
+      glitchtipProductionFallbackUrl(parsed.projectId, parsed.publicKey, search),
     );
   }
 
@@ -30,6 +35,7 @@ export async function POST(req: NextRequest) {
         const headers: Record<string, string> = {
           "Content-Type":
             req.headers.get("content-type") || "text/plain;charset=UTF-8",
+          "X-Sentry-Auth": glitchtipSentryAuthHeader(parsed.publicKey),
         };
         if (target.startsWith("http://127.0.0.1:8000")) {
           headers.Host = "errors.2easyeng.ru";

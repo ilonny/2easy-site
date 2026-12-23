@@ -20,10 +20,13 @@ export const MainPageInfoBlock: FC<TProps> = ({ sides, flipMobileOrder }) => {
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
+          const media = entry?.target as HTMLVideoElement | undefined;
           if (entry.isIntersecting) {
-            entry?.target?.play();
+            void media?.play()?.catch(() => {
+              media.pause();
+            });
           } else {
-            entry?.target?.pause();
+            media?.pause();
           }
         });
       },

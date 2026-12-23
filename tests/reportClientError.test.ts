@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
 import test, { afterEach, beforeEach } from "node:test";
+import { readFileSync } from "node:fs";
 import {
   buildClientErrorPayload,
+  buildWindowErrorLocationStack,
   clientErrorDedupeKey,
   CLIENT_ERROR_MAX_BODY_BYTES,
   flushReportClientError,
+  hasUsableErrorStack,
+  isBrowserExtensionOrigin,
   isDuplicateClientError,
+  isExtensionOriginSentryEvent,
   reportClientError,
   resetReportClientErrorState,
   truncateClientErrorPayload,
@@ -411,7 +416,6 @@ test("SSR / missing window does not send", async () => {
 });
 
 test("reporter source does not statically import the JSX api module", async () => {
-  const { readFileSync } = await import("node:fs");
   const source = readFileSync(
     new URL("../src/utils/reportClientError.ts", import.meta.url),
     "utf8",
@@ -419,4 +423,283 @@ test("reporter source does not statically import the JSX api module", async () =
   assert.equal(source.includes('from "@/api"'), false);
   assert.equal(source.includes("from '@/api'"), false);
   assert.match(source, /import\("@\/api"\)/);
+});
+
+const readOwned = (relativePath: string) =>
+  readFileSync(new URL(`../${relativePath}`, import.meta.url), "utf8");
+
+const EXTENSION_STACKS = [
+  "Error: boom\n    at chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/executors/200.js:1:1",
+  "Error: boom\n    at moz-extension://bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb/content.js:2:3",
+  "Error: boom\n    at safari-extension://cccccccc-cccc-cccc-cccc-cccccccccccc/script.js:4:5",
+  "Error: boom\n    at safari-web-extension://dddddddd-dddd-dddd-dddd-dddddddddddd/background.js:6:7",
+  "Error: boom\n    at CHROME-EXTENSION://eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee/scripts/inpage.js:8:9",
+];
+
+test("extension origin matches stack or filename URL schemes only", () => {
+  for (const stack of EXTENSION_STACKS) {
+    assert.equal(isBrowserExtensionOrigin(stack), true);
+  }
+  assert.equal(
+    isBrowserExtensionOrigin(
+      "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/scripts/inpage.js",
+    ),
+    true,
+  );
+  assert.equal(isBrowserExtensionOrigin("M_ID is not defined"), false);
+  assert.equal(isBrowserExtensionOrigin("MetaMask encountered an error"), false);
+  assert.equal(
+    isBrowserExtensionOrigin("failed to load chrome-extension helper"),
+    false,
+  );
+  assert.equal(
+    isBrowserExtensionOrigin(
+      "ChunkLoadError: Loading chunk 328 failed.\n    at loadChunk (https://2easyeng.com/_next/static/chunks/328.js:1:1)",
+    ),
+    false,
+  );
+  assert.equal(isBrowserExtensionOrigin(""), false);
+  assert.equal(isBrowserExtensionOrigin(undefined), false);
+});
+
+test("extension-scheme stacks are not POSTed", async () => {
+  const harness = createHarness();
+  for (const stack of EXTENSION_STACKS) {
+    reportClientError(
+      {
+        message: "extension crash",
+        stack,
+        source: "window-error",
+      },
+      harness.deps,
+    );
+    await flushReportClientError();
+  }
+  assert.equal(harness.calls.length, 0);
+});
+
+test("first-party errors still POST even when the message mentions an extension", async () => {
+  const harness = createHarness();
+  const firstParty = [
+    {
+      message: "M_ID is not defined",
+      stack: "ReferenceError: M_ID is not defined\n    at https://2easyeng.com/_next/static/chunks/app.js:10:2",
+      name: "ReferenceError",
+    },
+    {
+      message: "MetaMask is not a product error here",
+      stack: "Error: MetaMask is not a product error here\n    at https://2easyeng.com/lesson_plans:1:1",
+      name: "Error",
+    },
+    {
+      message: "failed to load chrome-extension helper",
+      stack: "Error: failed to load chrome-extension helper\n    at https://2easyeng.com/_next/static/chunks/app.js:3:4",
+      name: "Error",
+    },
+    {
+      message: "Loading chunk 328 failed.",
+      stack: "ChunkLoadError: Loading chunk 328 failed.\n    at loadChunk",
+      name: "ChunkLoadError",
+    },
+    {
+      message: "ResizeObserver loop completed with undelivered notifications.",
+      name: "Error",
+    },
+    {
+      message: "Unexpected token '{'",
+      stack: "SyntaxError: Unexpected token '{'\n    at https://2easyeng.com/_next/static/chunks/missing.js:1:1",
+      name: "SyntaxError",
+    },
+    {
+      message: "The operation is not supported.",
+      stack: "NotSupportedError: The operation is not supported.\n    at play@[native code]",
+      name: "NotSupportedError",
+    },
+  ];
+
+  for (const input of firstParty) {
+    reportClientError({ ...input, source: "window-error" }, harness.deps);
+    await flushReportClientError();
+  }
+
+  assert.equal(harness.calls.length, firstParty.length);
+  assert.equal(jsonBody(harness.calls[0]).message, "M_ID is not defined");
+  assert.equal(jsonBody(harness.calls[3]).name, "ChunkLoadError");
+  assert.equal(
+    jsonBody(harness.calls[4]).message,
+    "ResizeObserver loop completed with undelivered notifications.",
+  );
+  assert.equal(jsonBody(harness.calls[5]).name, "SyntaxError");
+  assert.equal(jsonBody(harness.calls[6]).name, "NotSupportedError");
+});
+
+test("window location stack omits missing filename lineno colno parts", () => {
+  assert.equal(
+    buildWindowErrorLocationStack(
+      "https://2easyeng.com/_next/static/chunks/app.js",
+      12,
+      34,
+    ),
+    "https://2easyeng.com/_next/static/chunks/app.js:12:34",
+  );
+  assert.equal(
+    buildWindowErrorLocationStack("https://2easyeng.com/app.js", 12),
+    "https://2easyeng.com/app.js:12",
+  );
+  assert.equal(
+    buildWindowErrorLocationStack("https://2easyeng.com/app.js"),
+    "https://2easyeng.com/app.js",
+  );
+  assert.equal(buildWindowErrorLocationStack("", undefined, undefined), undefined);
+  const empty = new Error("Unexpected token '{'");
+  empty.stack = "";
+  assert.equal(hasUsableErrorStack(empty), false);
+  assert.equal(hasUsableErrorStack(new Error("boom")), true);
+});
+
+test("Safari-style window location stack is POSTed for first-party SyntaxError", async () => {
+  const harness = createHarness();
+  const stack = buildWindowErrorLocationStack(
+    "https://2easyeng.com/_next/static/chunks/missing.js",
+    1,
+    1,
+  );
+  reportClientError(
+    {
+      message: "Unexpected token '{'",
+      stack,
+      name: "SyntaxError",
+      source: "window-error",
+    },
+    harness.deps,
+  );
+  await flushReportClientError();
+  assert.equal(harness.calls.length, 1);
+  assert.equal(
+    jsonBody(harness.calls[0]).stack,
+    "https://2easyeng.com/_next/static/chunks/missing.js:1:1",
+  );
+});
+
+test("listener skips extension filename or stack and keeps ingest guard", () => {
+  const listenerSource = readOwned("src/components/ClientErrorListener/index.tsx");
+  const reporterSource = readOwned("src/utils/reportClientError.ts");
+  const sentrySource = readOwned("src/lib/sentry.ts");
+
+  assert.match(listenerSource, /isBrowserExtensionOrigin\(event\.filename\)/);
+  assert.match(listenerSource, /isBrowserExtensionOrigin\(errorStack\)/);
+  assert.match(listenerSource, /isBrowserExtensionOrigin\(reasonStack\)/);
+  assert.match(listenerSource, /buildWindowErrorLocationStack/);
+  assert.match(listenerSource, /event\.lineno/);
+  assert.match(listenerSource, /event\.colno/);
+  assert.match(listenerSource, /isIngestFailure\(event\.filename, event\.message, error\)/);
+  assert.match(listenerSource, /isIngestFailure\(reason\)/);
+  assert.doesNotMatch(listenerSource, /M_ID/);
+  assert.doesNotMatch(listenerSource, /MetaMask/);
+  assert.doesNotMatch(reporterSource, /M_ID/);
+  assert.doesNotMatch(reporterSource, /MetaMask/);
+  assert.match(reporterSource, /isBrowserExtensionOrigin\(input\.stack\)/);
+  assert.match(reporterSource, /frame\?\.filename/);
+  assert.match(reporterSource, /frame\?\.abs_path/);
+  assert.match(sentrySource, /isExtensionOriginSentryEvent/);
+  assert.match(sentrySource, /return null/);
+  assert.doesNotMatch(sentrySource, /M_ID/);
+  assert.doesNotMatch(sentrySource, /MetaMask/);
+  assert.doesNotMatch(sentrySource, /event\.message/);
+});
+
+test("Sentry drop uses extension frames and keeps first-party events", () => {
+  const extensionEvent = {
+    exception: {
+      values: [
+        {
+          type: "Error",
+          value: "boom",
+          stacktrace: {
+            frames: [
+              {
+                filename:
+                  "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/scripts/inpage.js",
+              },
+            ],
+          },
+        },
+      ],
+    },
+  };
+  const firstPartyEvent = {
+    exception: {
+      values: [
+        {
+          type: "ChunkLoadError",
+          value: "Loading chunk 328 failed.",
+          stacktrace: {
+            frames: [
+              {
+                filename: "https://2easyeng.com/_next/static/chunks/328.js",
+              },
+            ],
+          },
+        },
+      ],
+    },
+  };
+  const messageOnlyEvent = {
+    exception: {
+      values: [
+        {
+          type: "ReferenceError",
+          value: "M_ID is not defined",
+          stacktrace: {
+            frames: [
+              {
+                filename: "https://2easyeng.com/_next/static/chunks/app.js",
+              },
+            ],
+          },
+        },
+      ],
+    },
+  };
+
+  assert.equal(isExtensionOriginSentryEvent(extensionEvent), true);
+  assert.equal(isExtensionOriginSentryEvent(firstPartyEvent), false);
+  assert.equal(isExtensionOriginSentryEvent(messageOnlyEvent), false);
+  assert.equal(
+    isExtensionOriginSentryEvent(
+      firstPartyEvent,
+      Object.assign(new Error("M_ID is not defined"), {
+        stack:
+          "ReferenceError: M_ID is not defined\n    at https://2easyeng.com/app.js:1:1",
+      }),
+    ),
+    false,
+  );
+
+  const extensionError = new Error("boom");
+  extensionError.stack =
+    "Error: boom\n    at moz-extension://bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb/content.js:1:1";
+  assert.equal(
+    isExtensionOriginSentryEvent(firstPartyEvent, extensionError),
+    true,
+  );
+  assert.equal(
+    isExtensionOriginSentryEvent({
+      exception: {
+        values: [
+          {
+            stacktrace: {
+              frames: [
+                {
+                  abs_path:
+                    "safari-web-extension://dddddddd-dddd-dddd-dddd-dddddddddddd/background.js",
+                },
+              ],
+            },
+          },
+        ],
+      },
+    }),
+    true,
+  );
 });

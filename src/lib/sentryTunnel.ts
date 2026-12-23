@@ -42,11 +42,25 @@ export const glitchtipEnvelopeUrl = (projectId: string) => {
   return `${base}/api/${projectId}/envelope/`;
 };
 
+const searchWithValidatedSentryKey = (search: string, publicKey: string) => {
+  const raw = search.startsWith("?") ? search.slice(1) : search;
+  const params = new URLSearchParams(raw);
+  params.set("sentry_key", publicKey);
+  return `?${params.toString()}`;
+};
+
 export const glitchtipEnvelopeUrlWithQuery = (
   projectId: string,
+  publicKey: string,
   search: string,
-) => {
-  const url = glitchtipEnvelopeUrl(projectId);
-  if (!search) return url;
-  return `${url}${search.startsWith("?") ? search : `?${search}`}`;
-};
+) => `${glitchtipEnvelopeUrl(projectId)}${searchWithValidatedSentryKey(search, publicKey)}`;
+
+export const glitchtipProductionFallbackUrl = (
+  projectId: string,
+  publicKey: string,
+  search: string,
+) =>
+  `http://127.0.0.1:8000/api/${projectId}/envelope/${searchWithValidatedSentryKey(search, publicKey)}`;
+
+export const glitchtipSentryAuthHeader = (publicKey: string) =>
+  `Sentry sentry_version=7, sentry_key=${publicKey}`;
