@@ -6,7 +6,11 @@ import { registerInstrumentations } from "@opentelemetry/instrumentation";
 import { DocumentLoadInstrumentation } from "@opentelemetry/instrumentation-document-load";
 import { FetchInstrumentation } from "@opentelemetry/instrumentation-fetch";
 import { resourceFromAttributes } from "@opentelemetry/resources";
-import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-base";
+import {
+  BatchSpanProcessor,
+  ParentBasedSampler,
+  TraceIdRatioBasedSampler,
+} from "@opentelemetry/sdk-trace-base";
 import { WebTracerProvider } from "@opentelemetry/sdk-trace-web";
 import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";
 import { getApiUrl } from "@/api";
@@ -27,6 +31,9 @@ export const initBrowserOtel = () => {
   const provider = new WebTracerProvider({
     resource: resourceFromAttributes({
       [ATTR_SERVICE_NAME]: "2easy-site",
+    }),
+    sampler: new ParentBasedSampler({
+      root: new TraceIdRatioBasedSampler(0.1),
     }),
     spanProcessors: [
       new BatchSpanProcessor(
@@ -57,22 +64,6 @@ export const initBrowserOtel = () => {
       }),
     ],
   });
-
-  const clickHandler = (event: MouseEvent) => {
-    const target = event.target as HTMLElement | null;
-    const el = target?.closest?.("button,a,[role='button']") as HTMLElement | null;
-    if (!el) return;
-    const label = (
-      el.getAttribute("aria-label") ||
-      el.textContent ||
-      el.tagName
-    )
-      .trim()
-      .slice(0, 80);
-    if (!label) return;
-    traceUserAction("click", { "ui.label": label });
-  };
-  window.addEventListener("click", clickHandler, true);
 
   const pushState = history.pushState.bind(history);
   history.pushState = (...args) => {
