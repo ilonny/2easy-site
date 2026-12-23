@@ -218,10 +218,7 @@ export const MatchWordWordExView: FC<TProps> = ({
     );
 
     const restLeft = leftOrder.filter((id) => restIdsSet.has(id));
-    const restRight = derangeAgainst(
-      restLeft,
-      rightOrder.filter((id) => restIdsSet.has(id))
-    );
+    const restRight = rightOrder.filter((id) => restIdsSet.has(id));
 
     return restLeft
       .map((leftId, i) => {

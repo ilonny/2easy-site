@@ -168,6 +168,7 @@ export const ImageDrawOverlay = ({
   const startRef = useRef<TImageDrawPoint | null>(null);
   const pointsRef = useRef<TImageDrawPoint[]>([]);
   const [active, setActive] = useState(false);
+  const [toolbarOpen, setToolbarOpen] = useState(false);
   const [drawing, setDrawing] = useState(false);
   const [zoomed, setZoomed] = useState(false);
   const [zoomIndex, setZoomIndex] = useState(galleryIndex);
@@ -410,14 +411,24 @@ export const ImageDrawOverlay = ({
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => {
             event.stopPropagation();
-            setActive((value) => !value);
+            if (!active) {
+              setActive(true);
+              setToolbarOpen(true);
+              return;
+            }
+            if (!toolbarOpen) {
+              setToolbarOpen(true);
+              return;
+            }
+            setActive(false);
+            setToolbarOpen(false);
           }}
           aria-label="draw"
         >
           ✎
         </button>
       )}
-      {canDraw && active && !drawing && (
+      {canDraw && active && toolbarOpen && !drawing && (
         <div
           className="absolute bottom-12 left-2 z-[2] flex max-w-[min(100%,420px)] flex-wrap items-center gap-1 rounded-xl bg-white/95 p-2 shadow"
           onPointerDown={(event) => event.stopPropagation()}
@@ -438,7 +449,10 @@ export const ImageDrawOverlay = ({
               className={`rounded-md px-2 py-1 text-xs font-semibold ${
                 tool === id ? "bg-[#3F28C6] text-white" : "bg-neutral-100"
               }`}
-              onClick={() => setTool(id)}
+              onClick={() => {
+                setTool(id);
+                setToolbarOpen(false);
+              }}
             >
               <T k={key} />
             </button>
