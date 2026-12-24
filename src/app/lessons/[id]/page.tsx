@@ -397,8 +397,9 @@ export default function LessonPage() {
     let active = true;
     if (!lessonIdNum) return;
 
-    const interval = setInterval(async () => {
+    const pollFocus = async () => {
       if (!active || boardModalOpenRef.current) return;
+      if (document.visibilityState === "hidden") return;
       try {
         const res = await fetchGet({
           path: `/lesson-focus?lesson_id=${lessonIdNum}`,
@@ -420,12 +421,21 @@ export default function LessonPage() {
         el?.scrollIntoView({ behavior: "smooth", block: "start" });
       } catch {
       /* ignore */
-    }
+      }
+    };
+
+    const interval = setInterval(() => {
+      void pollFocus();
     }, 8000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void pollFocus();
+    };
+    document.addEventListener("visibilitychange", onVisible);
 
     return () => {
       active = false;
       clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [isStudent, isTeacher, lessonIdNum]);
 
@@ -434,6 +444,7 @@ export default function LessonPage() {
       return;
     }
     let canGetList = true;
+    let listTimer: ReturnType<typeof setTimeout> | null = null;
     const contentFingerprint = (list: any[]) =>
       (Array.isArray(list) ? list : [])
         .map(
@@ -443,16 +454,24 @@ export default function LessonPage() {
         .join("\n");
     let lastFp = "";
 
+    const scheduleList = () => {
+      if (!canGetList) return;
+      if (listTimer) clearTimeout(listTimer);
+      listTimer = setTimeout(() => {
+        void getList();
+      }, 10000);
+    };
+
     const getList = async () => {
       if (!canGetList || boardModalOpenRef.current) {
-        if (canGetList) {
-          setTimeout(() => {
-            getList();
-          }, 10000);
-        }
+        if (canGetList) scheduleList();
         return;
       }
       if (!lessonId) return;
+      if (document.visibilityState === "hidden") {
+        scheduleList();
+        return;
+      }
       try {
         const res = await fetchGet({
           path: `/ex/list?lesson_id=${lessonId}`,
@@ -460,7 +479,7 @@ export default function LessonPage() {
         });
         const list = await res?.json();
         if (!Array.isArray(list)) {
-          setTimeout(() => getList(), 10000);
+          scheduleList();
           return;
         }
         const nextFp = contentFingerprint(list);
@@ -474,13 +493,19 @@ export default function LessonPage() {
         /* ignore poll errors */
       }
 
-      setTimeout(() => {
-        getList();
-      }, 10000);
+      scheduleList();
     };
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      if (listTimer) clearTimeout(listTimer);
+      void getList();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     getList();
     return () => {
       canGetList = false;
+      if (listTimer) clearTimeout(listTimer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [getExList, isStudent, lessonId]);
 

@@ -8,6 +8,12 @@ import { LESSON_MEDIA_CATCH_UP_MS, type TLessonMediaKind } from "./types";
 
 type TRole = "teacher" | "student";
 
+const WS_OPEN_CHECK_MS = 2000;
+const WS_FALLBACK_POLL_MS = 1200;
+
+const isPageVisible = () =>
+  typeof document === "undefined" || document.visibilityState !== "hidden";
+
 export function useLessonMediaSync({
   lessonId,
   enabled,
@@ -27,13 +33,18 @@ export function useLessonMediaSync({
 
   // Restore timer (and student media) from HTTP so page reload keeps
   // teacher-controlled timer state even before / without WS catch-up.
+  // While the lesson WebSocket is open, timer/play already arrive in realtime,
+  // so HTTP /lesson-focus is only a fallback.
   useEffect(() => {
     if (!enabled || !lessonId || !role) return;
     let stop = false;
     let timer = 0;
+    let inFlight = false;
+    let pending = false;
+    let didInitialFetch = false;
+    let catchUpOnVisible = false;
 
-    const tick = async () => {
-      if (stop) return;
+    const restoreFromHttp = async () => {
       try {
         const res = await fetchGet({
           path: `/lesson-focus?lesson_id=${lessonId}`,
@@ -84,13 +95,52 @@ export function useLessonMediaSync({
       } catch {
         /* ignore */
       }
-      if (!stop) {
-        timer = window.setTimeout(() => {
+    };
+
+    const schedule = (delayMs: number) => {
+      timer = window.setTimeout(() => {
+        void tick();
+      }, delayMs);
+    };
+
+    const tick = async () => {
+      if (stop) return;
+      if (inFlight) {
+        pending = true;
+        return;
+      }
+      inFlight = true;
+      try {
+        const visible = isPageVisible();
+        const wsOpen = lessonMediaSyncClient.isOpen();
+        if (visible && (!didInitialFetch || !wsOpen || catchUpOnVisible)) {
+          await restoreFromHttp();
+          didInitialFetch = true;
+          catchUpOnVisible = false;
+        }
+        if (stop) return;
+        if (!visible) {
+          schedule(WS_OPEN_CHECK_MS);
+          return;
+        }
+        schedule(wsOpen ? WS_OPEN_CHECK_MS : WS_FALLBACK_POLL_MS);
+      } finally {
+        inFlight = false;
+        if (pending && !stop) {
+          pending = false;
           void tick();
-        }, lessonMediaSyncClient.isOpen() ? 4000 : 1200);
+        }
       }
     };
 
+    const onVisible = () => {
+      if (stop || !isPageVisible()) return;
+      catchUpOnVisible = true;
+      window.clearTimeout(timer);
+      void tick();
+    };
+
+    document.addEventListener("visibilitychange", onVisible);
     timer = window.setTimeout(() => {
       void tick();
     }, 200);
@@ -98,6 +148,7 @@ export function useLessonMediaSync({
     return () => {
       stop = true;
       window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [enabled, lessonId, role]);
 }

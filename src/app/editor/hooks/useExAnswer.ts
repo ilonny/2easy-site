@@ -185,7 +185,7 @@ const ensurePollLoop = (poller: SharedPoller) => {
       if (isLessonBoardOpen()) {
         poller.visible = true;
       }
-      if (poller.visible && poller.listeners.size > 0) {
+      if (poller.visible && isPageVisible() && poller.listeners.size > 0) {
         try {
           const { answersMap, sync_v } = await fetchAnswersMapShared(
             poller.lesson_id,
@@ -220,6 +220,25 @@ const ensurePollLoop = (poller: SharedPoller) => {
 const isLessonBoardOpen = () =>
   typeof document !== "undefined" &&
   document.body?.dataset?.lessonBoardOpen === "1";
+
+const isPageVisible = () =>
+  typeof document === "undefined" || document.visibilityState !== "hidden";
+
+let pageVisibilityBound = false;
+
+const wakeAllAnswerPollers = () => {
+  sharedPollers.forEach((poller) => {
+    poller.wake?.();
+  });
+};
+
+const ensurePageVisibilityBridge = () => {
+  if (pageVisibilityBound || typeof document === "undefined") return;
+  pageVisibilityBound = true;
+  document.addEventListener("visibilitychange", () => {
+    if (isPageVisible()) wakeAllAnswerPollers();
+  });
+};
 
 const attachVisibility = (poller: SharedPoller) => {
   if (typeof document === "undefined") return;
@@ -332,6 +351,7 @@ const subscribeSharedPoller = (opts: {
       wake: null,
     };
     sharedPollers.set(key, poller);
+    ensurePageVisibilityBridge();
     attachVisibility(poller);
     ensurePollLoop(poller);
   } else if (!poller.targetEl || !document.getElementById(`ex-${opts.ex_id}`)) {
