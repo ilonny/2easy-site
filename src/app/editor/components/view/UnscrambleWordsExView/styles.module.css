@@ -29,11 +29,29 @@
 }
 
 .sentenceBlock {
-  margin-bottom: 18px;
+  margin-bottom: 14px;
+  padding: 14px 14px 16px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid rgba(63, 40, 198, 0.1);
+  overflow: visible;
 }
 
 .sentenceBlock:last-child {
   margin-bottom: 0;
+}
+
+.sentenceLabel {
+  margin-bottom: 10px;
+  font-weight: 700;
+  color: #111827;
+  font-size: 14px;
+}
+
+@media (min-width: 640px) {
+  .sentenceBlock {
+    padding: 16px 18px 18px;
+  }
 }
 
 .pool {
@@ -194,10 +212,19 @@
   background: #a7f3d0;
   border: 1px solid rgba(22, 163, 74, 0.95);
   color: #3f2a1d !important;
+  min-width: 0;
 }
 
 .gapDropIncorrect {
   background: #fee2e2;
   border: 1px solid rgba(220, 38, 38, 0.75);
   color: #991b1b;
+  min-width: 0;
+}
+
+@media (min-width: 640px) {
+  .gapDropFilled,
+  .gapDropIncorrect {
+    min-width: 0;
+  }
 }

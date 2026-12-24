@@ -16,6 +16,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { ExerciseAttachedImages } from "../ImageDraw/ExerciseBgImage";
+import { T } from "@/i18n/T";
 import { useEditorLessonId } from "@/app/editor/hooks/useEditorLessonId";
 import { AuthContext } from "@/auth";
 import { useExAnswer } from "@/app/editor/hooks/useExAnswer";
@@ -528,11 +529,18 @@ const UnscrambleWordsExViewImpl: FC<{
       )}
 
       <Card className={styles.card}>
-        {sentences.map((sentence) => {
+        {sentences.map((sentence, index) => {
           const pool = pools.get(sentence.id) || [];
           const available = pool.filter((i) => !i.used);
           return (
             <div key={sentence.id} className={styles.sentenceBlock}>
+              <div className={styles.sentenceLabel}>
+                <T
+                  k="editor.unscrambleSentenceN"
+                  defaultText="Предложение {{n}}"
+                  values={{ n: index + 1 }}
+                />
+              </div>
               {!!available.length && (
                 <div className={styles.pool}>
                   {available.map((i) => {

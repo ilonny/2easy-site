@@ -4,7 +4,7 @@ import type {
 } from "next";
 import { Suspense } from "react";
 import "./globals.css";
-import { Header } from "@/components";
+import { Header } from "@/components/Header";
 import { AuthContextProvider } from "@/auth";
 import { NextUIProvider } from "@nextui-org/react";
 import { ApiProvider } from "@/api";
@@ -15,7 +15,7 @@ import { BodyContainer } from "./BodyContainer";
 import { Footer } from "@/components/Footer";
 import Script from "next/script";
 import { EditorContextProvider } from "./editor/context";
-import { SupportChatWidget } from "@/components/SupportChat";
+import { LazySupportChatWidget } from "@/components/SupportChat/LazySupportChatWidget";
 // Talk-Me kept for rollback — disabled while AI SupportChatWidget is live.
 // import { TalkMeSite } from "@/components/TalkMeSite";
 import { CookieConsent } from "@/components/CookieConsent";
@@ -24,10 +24,8 @@ import { I18nProvider } from "@/i18n/I18nProvider";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ClientErrorListener } from "@/components/ClientErrorListener";
 import { OtelBootstrap } from "@/lib/otel/OtelBootstrap";
-import {
-  GlobalVideoCallShell,
-  VideoCallProvider,
-} from "@/components/VideoCall";
+import { VideoCallProvider } from "@/components/VideoCall/VideoCallContext";
+import { LazyGlobalVideoCallShell } from "@/components/VideoCall/LazyGlobalVideoCallShell";
 import { NavigationProgress } from "@/components/NavigationProgress";
 import { WorkspaceFromUrlProvider } from "@/app/school/lib/WorkspaceFromUrlProvider";
 import { ChunkLoadRecovery } from "@/components/ChunkLoadRecovery";
@@ -78,8 +76,8 @@ export default function RootLayout({
                         <CookieConsent />
                         <ToastWrapper />
                         {/* <TalkMeSite /> */}
-                        <SupportChatWidget />
-                        <GlobalVideoCallShell />
+                        <LazySupportChatWidget />
+                        <LazyGlobalVideoCallShell />
                       </VideoCallProvider>
                       </WorkspaceFromUrlProvider>
                       </Suspense>
@@ -136,16 +134,13 @@ export default function RootLayout({
             </Script>
           </>
         )}
-        <noscript>
-          <div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="https://mc.yandex.ru/watch/103955671"
-              style={{ position: "absolute", left: -9999 }}
-              alt="metrica"
-            />
-          </div>
-        </noscript>
+        {/* Keep noscript pixels as inner HTML so React Float does not hoist them. */}
+        <noscript
+          dangerouslySetInnerHTML={{
+            __html:
+              '<div><img src="https://mc.yandex.ru/watch/103955671" style="position:absolute;left:-9999px" alt="metrica"/></div>',
+          }}
+        />
         <Script id="vk-pixel" strategy="lazyOnload">
           {`var _tmr = window._tmr || (window._tmr = []);
 _tmr.push({id: "3710431", type: "pageView", start: (new Date()).getTime()});
@@ -157,16 +152,12 @@ _tmr.push({id: "3710431", type: "pageView", start: (new Date()).getTime()});
   if (w.opera == "[object Opera]") { d.addEventListener("DOMContentLoaded", f, false); } else { f(); }
 })(document, window, "tmr-code");`}
         </Script>
-        <noscript>
-          <div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="https://top-fwz1.mail.ru/counter?id=3710431;js=na"
-              style={{ position: "absolute", left: -9999 }}
-              alt="Top.Mail.Ru"
-            />
-          </div>
-        </noscript>
+        <noscript
+          dangerouslySetInnerHTML={{
+            __html:
+              '<div><img src="https://top-fwz1.mail.ru/counter?id=3710431;js=na" style="position:absolute;left:-9999px" alt="Top.Mail.Ru"/></div>',
+          }}
+        />
       </body>
     </html>
   );

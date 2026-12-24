@@ -488,10 +488,10 @@
     "subscriptionBadge": "Подписка 2EASY",
     "tariffIncludes": "Каждый тариф включает в себя полный доступ ко всему, что есть на сайте, а именно:",
     "constructorAccess": "конструктор для создания интерактивных уроков и курсов",
-    "allLessonPlans": "все lesson plans 2EASY (80+)",
+    "allLessonPlans": "все lesson plans и курсы 2EASY (140+)",
     "allGames": "все speaking games (Taboo, Would you rather, etc) и duscussion cards (150+)",
     "newMaterials": "новые материалы каждую неделю",
-    "grammarSection": "раздел «grammar» с разговорными упражнениями",
+    "grammarSection": "раздел «grammar» с разговорными упражнениями",
     "yourTariff": "Ваш тариф",
     "tariffs": "Тарифы",
     "subscribe": "Подписаться",
@@ -543,7 +543,7 @@
     "homeworkSharedCopyHint": "Это общая Homework для всех учеников. Скопируйте задания из урока или создайте шаблон с нуля.",
     "homeworkNoTasksHint": "В уроке нет заданий для копирования. Будет создана пустая Homework.",
     "homeworkLoadingTasks": "Загрузка заданий...",
-    "homeworkIndividualHint": "Личная Homework только для этого ученика. Выберите задания из урока или создайте с нуля.",
+    "homeworkIndividualHint": "Выберите задания из урока или создайте Homework с нуля.",
     "addTasksFromLessonTitle": "Добавить задания из урока",
     "addTasksFromLessonHint": "Выберите задания из урока — они будут скопированы в эту домашку (в том числе в личную домашку ученика).",
     "addTasksFromLessonEmpty": "В уроке нет заданий для копирования.",
@@ -708,7 +708,7 @@
     "lessonLinkCopied": "Ссылка на урок скопирована в буфер обмена. Вы можете поделиться ей с любым пользователем 2EASY",
     "lessonChat": "Чат урока",
     "lessonChatNotes": "делать заметки или записывать новые слова в чате урока",
-    "lessonChatHistory": "*История чата сохраняется для каждого ученика отдельно",
+    "lessonChatHistory": "*История чата сохраняется: если ученик снова зайдет в урок, он будет видеть все сообщения",
     "selectStudentForChat": "Выберите ученика в списке участников",
     "typeMessage": "Введите сообщение",
     "chatReply": "Ответить",
@@ -1096,9 +1096,10 @@
     "pmTransferHelp": "Подробная инструкция доступна по кнопке «?» на странице создания.",
     "pmTransferOpen": "Открыть Lesson plans",
     "prizeWheelHint": "Раздаем подарки, просто покрути колесо",
-    "prizeWheelSpin": "Крутить"
+    "prizeWheelSpin": "Крутить",
+    "shareOpinion": "Поделитесь мнением",
+    "shareOpinionModal": "Поделитесь вашим мнением"
   },
-
   "videoCall": {
     "title": "Видеосвязь",
     "resize": "Изменить размер",
@@ -1118,17 +1119,17 @@
     "taboo": {
       "title": "Taboo game",
       "subTitle": "90 cards, A2 -- B2 + slang",
-      "description": "захватывающая игра, в которой игроки должны объяснить слово, не используя список «taboo words», которые указаны на карточке"
+      "description": "Захватывающая игра, в которой игроки должны объяснить слово, не используя список «taboo words», которые указаны на карточке"
     },
     "neverHaveIEver": {
       "title": "Never have I ever",
       "subTitle": "130+ cards, A2 -- B2",
-      "description": "идеальная игра для практики Present Perfect. 80 карточек с высказываниями, которые легко использовать в последние 5 минут занятия или включить в урок, как полноценную активность"
+      "description": "Идеальная игра для практики Present Perfect. 80 карточек с высказываниями, которые легко использовать в последние 5 минут занятия или включить в урок, как полноценную активность"
     },
     "wouldYouRather": {
       "title": "Would you rather",
       "subTitle": "50+ cards, A2+",
-      "description": "Карточки с thought-provoking вопросами, где ученику нужно выбрать одну из предложенных опций, например: «Would you rather: be single for 5 years or not travel for 5 years?»"
+      "description": "Карточки с thought-provoking вопросами, где ученику нужно выбрать одну из предложенных опций, например: «Would you rather: be single for 5 years or not travel for 5 years?»"
     },
     "whatHappensNext": {
       "title": "What happens next",
@@ -1138,17 +1139,17 @@
     "whatHappensNextFilms": {
       "title": "What happens next",
       "subTitle": "Films & series",
-      "description": "студенты смотрят короткий видео-отрывок из фильма/сериала и пытаются угадать, что произойдет дальше, используя конструкцию «be going to»"
+      "description": "Студенты смотрят короткий видео-отрывок из фильма/сериала и пытаются угадать, что произойдет дальше, используя конструкцию «be going to»"
     },
     "ifYouCould": {
       "title": "If you could",
       "subTitle": "30 cards, A2+",
-      "description": "студенты по очереди задают друг другу вопросы с «IF you could», например: «If you could travel anywhere in the world, where would you go?»"
+      "description": "Студенты по очереди задают друг другу вопросы с «IF you could», например: «If you could travel anywhere in the world, where would you go?»"
     },
     "nameThree": {
       "title": "Name three",
       "subTitle": "90 cards, A2+",
-      "description": "игра, где студентам нужно назвать 3 определенные вещи за 5-10-15 секунд (как решит тичер 💅🏼). Классный вариант, когда до конца урока остается несколько минут, которые нужно провести с пользой"
+      "description": "Игра, где студентам нужно назвать 3 определенные вещи за 5-10-15 секунд (как решит тичер 💅🏼). Классный вариант, когда до конца урока остается несколько минут, которые нужно провести с пользой"
     },
     "discussionCards": {
       "title": "Discussion cards",
@@ -1158,12 +1159,12 @@
     "controversial": {
       "title": "Controversial statements",
       "subTitle": "30 cards, A2+",
-      "description": "карточки с Противоречивыми утверждениями на разные темы, помогающие студенту вести дискуссию на английском"
+      "description": "Карточки с Противоречивыми утверждениями на разные темы, помогающие студенту вести дискуссию на английском"
     },
     "firstMeeting": {
       "title": "First meeting",
       "subTitle": "30 cards, A2+",
-      "description": "карточки с небанальными вопросами для знакомства с новым учеником"
+      "description": "Карточки с небанальными вопросами для знакомства с новым учеником"
     }
   },
   "subscriptionCancel": {

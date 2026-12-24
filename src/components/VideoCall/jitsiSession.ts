@@ -156,7 +156,9 @@ export async function ensureJitsiSession(opts: {
     configOverwrite: {
       startWithAudioMuted: false,
       startWithVideoMuted: false,
+      // Current Jitsi ignores deprecated prejoinPageEnabled.
       prejoinPageEnabled: false,
+      prejoinConfig: { enabled: false },
       enableLobby: false,
       disableDeepLinking: true,
       p2p: { enabled: false },
@@ -172,7 +174,7 @@ export async function ensureJitsiSession(opts: {
       if (iframe) {
         iframe.setAttribute(
           "allow",
-          "camera; microphone; fullscreen; display-capture"
+          "autoplay; camera; microphone; fullscreen; display-capture; clipboard-write"
         );
         iframe.setAttribute("allowfullscreen", "true");
         iframe.setAttribute("webkitallowfullscreen", "true");

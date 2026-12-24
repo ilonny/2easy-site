@@ -21,6 +21,16 @@ import {
   BOARD_DEFAULT_STROKE_COLOR,
   BOARD_DEFAULT_STROKE_WIDTH,
 } from "@/app/board/utils/boardEditorDefaults";
+import {
+  applyBoardMarkerInk,
+  applyBoardOpaqueInk,
+  BOARD_MARKER_OPACITY,
+  BOARD_MARKER_STROKE_COLOR,
+  BOARD_MARKER_STROKE_WIDTH,
+  BOARD_OPAQUE_OPACITY,
+  resetBoardInkOpacity,
+  type TBoardInkMode,
+} from "@/app/board/utils/boardInkMode";
 import { FC, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
 
@@ -46,6 +56,7 @@ import {
   IconImage,
   IconLaser,
   IconLine,
+  IconMarker,
   IconPen,
   IconPlus,
   IconReaction,
@@ -73,6 +84,7 @@ type TFlyout =
   | "sticky"
   | "shapes"
   | "pen"
+  | "marker"
   | "stamp"
   | "reactions"
   | "more"
@@ -96,6 +108,31 @@ const PEN_COLORS = [
   "#9c36b5",
   "#ffffff",
 ] as const;
+
+/** Highlighter widths — always thicker than default pen. */
+const MARKER_WIDTHS = [
+  { value: 4, label: "Среднее" },
+  { value: 6, label: "Толстое" },
+  { value: 8, label: "Очень толстое" },
+] as const;
+
+const MARKER_COLORS = [
+  "#ffe066",
+  "#fff3bf",
+  "#ffc9c9",
+  "#b2f2bb",
+  "#a5d8ff",
+  "#d0bfff",
+  "#ffd8a8",
+] as const;
+
+const isTypingTarget = (target: EventTarget | null) => {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  const tag = target.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || target.isContentEditable;
+};
 
 /** Stroke colors for shapes (same palette as pen). */
 const SHAPE_STROKE_COLORS = PEN_COLORS;
@@ -173,9 +210,12 @@ export const BoardLeftToolbar: FC<TProps> = ({
   exercisePlaceActive = false,
 }) => {
   const [activeTool, setActiveTool] = useState<string>("selection");
+  const [inkMode, setInkMode] = useState<TBoardInkMode>("pen");
   const [flyout, setFlyout] = useState<TFlyout>(null);
   const [strokeWidth, setStrokeWidth] = useState(BOARD_DEFAULT_STROKE_WIDTH);
   const [strokeColor, setStrokeColor] = useState(BOARD_DEFAULT_STROKE_COLOR);
+  const [markerWidth, setMarkerWidth] = useState(BOARD_MARKER_STROKE_WIDTH);
+  const [markerColor, setMarkerColor] = useState(BOARD_MARKER_STROKE_COLOR);
   const [fillColor, setFillColor] = useState("transparent");
   const [fillStyle, setFillStyle] = useState<TFillStyle>("solid");
   const [placePayload, setPlacePayload] = useState<TPlacePayload | null>(null);
@@ -187,10 +227,41 @@ export const BoardLeftToolbar: FC<TProps> = ({
   const stickyRef = useRef<HTMLButtonElement>(null);
   const shapesRef = useRef<HTMLButtonElement>(null);
   const penRef = useRef<HTMLButtonElement>(null);
+  const markerRef = useRef<HTMLButtonElement>(null);
   const stampRef = useRef<HTMLButtonElement>(null);
   const reactionsRef = useRef<HTMLButtonElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
   const exerciseRef = useRef<HTMLButtonElement>(null);
+  const markerIntentRef = useRef(false);
+  const prevToolRef = useRef("selection");
+  const penWidthRef = useRef(BOARD_DEFAULT_STROKE_WIDTH);
+  const penColorRef = useRef(BOARD_DEFAULT_STROKE_COLOR);
+  const markerWidthRef = useRef(BOARD_MARKER_STROKE_WIDTH);
+  const markerColorRef = useRef(BOARD_MARKER_STROKE_COLOR);
+
+  const setInk = useCallback((mode: TBoardInkMode) => {
+    markerIntentRef.current = mode === "marker";
+    setInkMode(mode);
+  }, []);
+
+  const leaveMarker = useCallback(() => {
+    if (!api) {
+      return;
+    }
+    const leavingMarker = markerIntentRef.current;
+    setInk("pen");
+    if (leavingMarker) {
+      applyBoardOpaqueInk(api, {
+        width: penWidthRef.current,
+        color: penColorRef.current,
+      });
+      setStrokeWidth(penWidthRef.current);
+      setStrokeColor(penColorRef.current);
+      return;
+    }
+    // Marker was never used: keep the current shape/tool stroke, only force opaque ink.
+    resetBoardInkOpacity(api);
+  }, [api, setInk]);
 
   useEffect(() => {
     if (!api) {
@@ -198,6 +269,7 @@ export const BoardLeftToolbar: FC<TProps> = ({
     }
     const appState = api.getAppState();
     setActiveTool(appState.activeTool.type);
+    prevToolRef.current = appState.activeTool.type;
     setStrokeWidth(
       Number(appState.currentItemStrokeWidth) || BOARD_DEFAULT_STROKE_WIDTH,
     );
@@ -207,7 +279,10 @@ export const BoardLeftToolbar: FC<TProps> = ({
     setFillColor(String(appState.currentItemBackgroundColor || "transparent"));
     setFillStyle((appState.currentItemFillStyle as TFillStyle) || "solid");
     return api.onChange((_elements, next) => {
-      setActiveTool(next.activeTool.type);
+      const nextTool = next.activeTool.type;
+      const prevTool = prevToolRef.current;
+      prevToolRef.current = nextTool;
+      setActiveTool(nextTool);
       setStrokeWidth(
         Number(next.currentItemStrokeWidth) || BOARD_DEFAULT_STROKE_WIDTH,
       );
@@ -216,8 +291,44 @@ export const BoardLeftToolbar: FC<TProps> = ({
       );
       setFillColor(String(next.currentItemBackgroundColor || "transparent"));
       setFillStyle((next.currentItemFillStyle as TFillStyle) || "solid");
+
+      if (nextTool === "freedraw") {
+        if (markerIntentRef.current) {
+          setInk("marker");
+          if (Number(next.currentItemOpacity) !== BOARD_MARKER_OPACITY) {
+            applyBoardMarkerInk(api, {
+              width: markerWidthRef.current,
+              color: markerColorRef.current,
+            });
+          }
+          return;
+        }
+        // Native P / any freedraw path without Marker selected → opaque Pen.
+        setInk("pen");
+        if (Number(next.currentItemOpacity) !== BOARD_OPAQUE_OPACITY) {
+          applyBoardOpaqueInk(api, {
+            width: penWidthRef.current,
+            color: penColorRef.current,
+          });
+          setStrokeWidth(penWidthRef.current);
+          setStrokeColor(penColorRef.current);
+        }
+        return;
+      }
+
+      if (prevTool === "freedraw" && markerIntentRef.current) {
+        leaveMarker();
+        return;
+      }
+      // Marker pick updates opacity before the tool switches to freedraw.
+      if (markerIntentRef.current) {
+        return;
+      }
+      if (Number(next.currentItemOpacity) !== BOARD_OPAQUE_OPACITY) {
+        resetBoardInkOpacity(api);
+      }
     });
-  }, [api]);
+  }, [api, leaveMarker, setInk]);
 
   useEffect(() => {
     if (!flyout) {
@@ -251,10 +362,11 @@ export const BoardLeftToolbar: FC<TProps> = ({
       setFlyout(null);
       setPlacePayload(payload);
       setPlaceCursor(cursor ?? null);
+      leaveMarker();
       api.setActiveTool({ type: "selection" });
       setActiveTool("selection");
     },
-    [api],
+    [api, leaveMarker],
   );
 
   const clearPlace = useCallback(() => {
@@ -326,10 +438,11 @@ export const BoardLeftToolbar: FC<TProps> = ({
       }
       setFlyout(null);
       clearPlace();
+      leaveMarker();
       setTool(api, type, extras);
       setActiveTool(type);
     },
-    [api, clearPlace],
+    [api, clearPlace, leaveMarker],
   );
 
   /** Keep shapes flyout open so fill/stroke can be set before drawing. */
@@ -339,11 +452,12 @@ export const BoardLeftToolbar: FC<TProps> = ({
         return;
       }
       clearPlace();
+      leaveMarker();
       setTool(api, type, extras);
       setActiveTool(type);
       setFlyout("shapes");
     },
-    [api, clearPlace],
+    [api, clearPlace, leaveMarker],
   );
 
   const applyShapeStyle = useCallback(
@@ -391,61 +505,183 @@ export const BoardLeftToolbar: FC<TProps> = ({
     [api],
   );
 
+  const activatePen = useCallback(
+    (opts?: { toggleFlyout?: boolean }) => {
+      if (!api) {
+        return;
+      }
+      clearPlace();
+      const leavingMarker = markerIntentRef.current;
+      const appState = api.getAppState();
+      let nextWidth = penWidthRef.current;
+      let nextColor = penColorRef.current;
+      if (leavingMarker) {
+        nextWidth = penWidthRef.current;
+        nextColor = penColorRef.current;
+      } else if (opts?.toggleFlyout) {
+        const width =
+          Number(appState.currentItemStrokeWidth) || BOARD_DEFAULT_STROKE_WIDTH;
+        // Prefer a thin pen when opening the tool for the first time this session
+        // if Excalidraw still has an extra-bold default from shapes.
+        nextWidth = width >= 4 ? BOARD_DEFAULT_STROKE_WIDTH : width;
+        nextColor = String(
+          appState.currentItemStrokeColor || BOARD_DEFAULT_STROKE_COLOR,
+        );
+      } else {
+        // Native P: keep the current Pen stroke, only force opaque ink.
+        nextWidth =
+          Number(appState.currentItemStrokeWidth) || penWidthRef.current;
+        nextColor = String(
+          appState.currentItemStrokeColor || penColorRef.current,
+        );
+      }
+      setInk("pen");
+      applyBoardOpaqueInk(api, { width: nextWidth, color: nextColor });
+      penWidthRef.current = nextWidth;
+      penColorRef.current = nextColor;
+      setTool(api, "freedraw");
+      setActiveTool("freedraw");
+      setStrokeWidth(nextWidth);
+      setStrokeColor(nextColor);
+      if (opts?.toggleFlyout) {
+        setFlyout((value) => (value === "pen" ? null : "pen"));
+      } else {
+        setFlyout((value) =>
+          value === "pen" || value === "marker" ? null : value,
+        );
+      }
+    },
+    [api, clearPlace, setInk],
+  );
+
   const pickPen = useCallback(() => {
+    activatePen({ toggleFlyout: true });
+  }, [activatePen]);
+
+  useEffect(() => {
     if (!api) {
       return;
     }
-    clearPlace();
-    const appState = api.getAppState();
-    const width =
-      Number(appState.currentItemStrokeWidth) || BOARD_DEFAULT_STROKE_WIDTH;
-    // Prefer a thin pen when opening the tool for the first time this session
-    // if Excalidraw still has an extra-bold default from shapes.
-    const nextWidth = width >= 4 ? BOARD_DEFAULT_STROKE_WIDTH : width;
-    api.updateScene({
-      appState: {
-        currentItemStrokeWidth: nextWidth,
-        currentItemStrokeColor:
-          appState.currentItemStrokeColor || BOARD_DEFAULT_STROKE_COLOR,
-      },
-      captureUpdate: CaptureUpdateAction.NEVER,
-    });
-    setTool(api, "freedraw");
-    setActiveTool("freedraw");
-    setStrokeWidth(nextWidth);
-    setFlyout((value) => (value === "pen" ? null : "pen"));
-  }, [api, clearPlace]);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+      if (isTypingTarget(event.target)) {
+        return;
+      }
+      const isPenKey = event.key.toLowerCase() === "p" || event.code === "KeyP";
+      if (!isPenKey) {
+        return;
+      }
+      // Native Excalidraw P activates freedraw without going through pickPen.
+      activatePen();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [activatePen, api]);
 
   const setPenWidth = useCallback(
     (value: number) => {
       if (!api) return;
-      api.updateScene({
-        appState: { currentItemStrokeWidth: value },
-        captureUpdate: CaptureUpdateAction.NEVER,
-      });
+      setInk("pen");
+      applyBoardOpaqueInk(api, { width: value });
+      penWidthRef.current = value;
       setStrokeWidth(value);
       setTool(api, "freedraw");
       setActiveTool("freedraw");
     },
-    [api],
+    [api, setInk],
   );
 
   const setPenColor = useCallback(
     (color: string) => {
       if (!api) return;
-      api.updateScene({
-        appState: { currentItemStrokeColor: color },
-        captureUpdate: CaptureUpdateAction.NEVER,
-      });
+      setInk("pen");
+      applyBoardOpaqueInk(api, { color });
+      penColorRef.current = color;
       setStrokeColor(color);
       setTool(api, "freedraw");
       setActiveTool("freedraw");
     },
-    [api],
+    [api, setInk],
+  );
+
+  const activateMarker = useCallback(
+    (opts?: { toggleFlyout?: boolean }) => {
+      if (!api) {
+        return;
+      }
+      clearPlace();
+      if (!markerIntentRef.current) {
+        const appState = api.getAppState();
+        penWidthRef.current =
+          Number(appState.currentItemStrokeWidth) || BOARD_DEFAULT_STROKE_WIDTH;
+        penColorRef.current = String(
+          appState.currentItemStrokeColor || BOARD_DEFAULT_STROKE_COLOR,
+        );
+      }
+      const nextWidth = Math.max(
+        BOARD_MARKER_STROKE_WIDTH,
+        markerWidthRef.current || BOARD_MARKER_STROKE_WIDTH,
+      );
+      const nextColor = markerColorRef.current || BOARD_MARKER_STROKE_COLOR;
+      setInk("marker");
+      applyBoardMarkerInk(api, { width: nextWidth, color: nextColor });
+      setTool(api, "freedraw");
+      setActiveTool("freedraw");
+      setMarkerWidth(nextWidth);
+      setMarkerColor(nextColor);
+      setStrokeWidth(nextWidth);
+      setStrokeColor(nextColor);
+      if (opts?.toggleFlyout) {
+        setFlyout((value) => (value === "marker" ? null : "marker"));
+      }
+    },
+    [api, clearPlace, setInk],
+  );
+
+  const pickMarker = useCallback(() => {
+    activateMarker({ toggleFlyout: true });
+  }, [activateMarker]);
+
+  const setMarkerStrokeWidth = useCallback(
+    (value: number) => {
+      if (!api) return;
+      const nextWidth = Math.max(BOARD_MARKER_STROKE_WIDTH, value);
+      setInk("marker");
+      applyBoardMarkerInk(api, {
+        width: nextWidth,
+        color: markerColorRef.current,
+      });
+      markerWidthRef.current = nextWidth;
+      setMarkerWidth(nextWidth);
+      setStrokeWidth(nextWidth);
+      setTool(api, "freedraw");
+      setActiveTool("freedraw");
+    },
+    [api, setInk],
+  );
+
+  const setMarkerStrokeColor = useCallback(
+    (color: string) => {
+      if (!api) return;
+      setInk("marker");
+      applyBoardMarkerInk(api, {
+        width: markerWidthRef.current,
+        color,
+      });
+      markerColorRef.current = color;
+      setMarkerColor(color);
+      setStrokeColor(color);
+      setTool(api, "freedraw");
+      setActiveTool("freedraw");
+    },
+    [api, setInk],
   );
 
   const startCommentPlace = useCallback(() => {
     setFlyout(null);
+    leaveMarker();
     if (onComment) {
       onComment();
       return;
@@ -454,7 +690,7 @@ export const BoardLeftToolbar: FC<TProps> = ({
       return;
     }
     armPlace({ kind: "comment" });
-  }, [api, armPlace, onComment]);
+  }, [api, armPlace, leaveMarker, onComment]);
 
   const pickSticky = useCallback(
     (color: TStickyNoteColor, cursor?: { x: number; y: number }) => {
@@ -470,12 +706,13 @@ export const BoardLeftToolbar: FC<TProps> = ({
       }
       setFlyout(null);
       clearPlace();
+      leaveMarker();
       window.setTimeout(() => {
         insertFrameLayout(api, columns);
         setActiveTool("selection");
       }, 0);
     },
-    [api, clearPlace],
+    [api, clearPlace, leaveMarker],
   );
 
   const closeFlyout = useCallback(() => setFlyout(null), []);
@@ -833,7 +1070,7 @@ export const BoardLeftToolbar: FC<TProps> = ({
         <button
           ref={penRef}
           type="button"
-          className={`${styles.railBtn} ${activeTool === "freedraw" || flyout === "pen" ? styles.railBtnActive : ""}`}
+          className={`${styles.railBtn} ${(activeTool === "freedraw" && inkMode === "pen") || flyout === "pen" ? styles.railBtnActive : ""}`}
           aria-label="Перо"
           aria-expanded={flyout === "pen"}
           disabled={disabled}
@@ -891,6 +1128,72 @@ export const BoardLeftToolbar: FC<TProps> = ({
                   aria-label={`Цвет ${color}`}
                   aria-pressed={strokeColor.toLowerCase() === color}
                   onClick={() => setPenColor(color)}
+                />
+              ))}
+            </div>
+          </div>
+        </BoardChromeFlyout>
+      ) : null}
+
+      <BoardToolTip content="Маркер" isDisabled={flyout === "marker"}>
+        <button
+          ref={markerRef}
+          type="button"
+          className={`${styles.railBtn} ${(activeTool === "freedraw" && inkMode === "marker") || flyout === "marker" ? styles.railBtnActive : ""}`}
+          aria-label="Маркер"
+          aria-expanded={flyout === "marker"}
+          disabled={disabled}
+          onClick={pickMarker}
+        >
+          <IconMarker />
+        </button>
+      </BoardToolTip>
+      {flyout === "marker" ? (
+        <BoardChromeFlyout
+          anchorRef={markerRef}
+          className={styles.flyoutPortal}
+          role="menu"
+          aria-label="Маркер"
+        >
+          <div className={styles.flyout}>
+            <div className={styles.flyoutLabel}>Толщина</div>
+            <div className={styles.penWidthRow}>
+              {MARKER_WIDTHS.map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  className={`${styles.penWidthBtn} ${markerWidth === item.value ? styles.penWidthBtnActive : ""}`}
+                  aria-label={item.label}
+                  aria-pressed={markerWidth === item.value}
+                  title={item.label}
+                  onClick={() => setMarkerStrokeWidth(item.value)}
+                >
+                  <span
+                    className={styles.markerWidthPreview}
+                    style={{ height: Math.max(4, item.value) }}
+                  />
+                </button>
+              ))}
+            </div>
+            <div className={styles.flyoutLabel}>Цвет</div>
+            <div className={styles.colorGrid}>
+              {MARKER_COLORS.map((color) => (
+                <button
+                  key={color}
+                  type="button"
+                  className={styles.colorSwatch}
+                  style={{
+                    backgroundColor: color,
+                    outline:
+                      markerColor.toLowerCase() === color
+                        ? "2px solid #3f28c6"
+                        : undefined,
+                    outlineOffset: 1,
+                    borderColor: color,
+                  }}
+                  aria-label={`Цвет ${color}`}
+                  aria-pressed={markerColor.toLowerCase() === color}
+                  onClick={() => setMarkerStrokeColor(color)}
                 />
               ))}
             </div>
@@ -958,6 +1261,7 @@ export const BoardLeftToolbar: FC<TProps> = ({
           onClick={() => {
             setFlyout(null);
             clearPlace();
+            leaveMarker();
             onOpenExercise?.();
           }}
         >
@@ -987,6 +1291,7 @@ export const BoardLeftToolbar: FC<TProps> = ({
           onClick={() => {
             // Drop any armed sticker/GIF so the search field stays clickable.
             clearPlace();
+            leaveMarker();
             setFlyout((value) => (value === "stamp" ? null : "stamp"));
           }}
         >

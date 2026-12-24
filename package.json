@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start -p 3001",
     "lint": "next lint",
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types --test tests/tablesModel.test.ts tests/visibleCatalogItems.test.ts tests/createStudentModalClassNames.test.ts tests/marathonsPaths.test.ts tests/marathonsJoin.test.ts tests/marathonsSettings.test.ts tests/marathonsGuards.test.ts tests/marathonLessonCopies.test.ts tests/tariffs.test.ts tests/createStudentUpgrade.test.ts tests/sentryTunnel.test.ts tests/reportClientError.test.ts tests/otelTraceparent.test.ts tests/resizeObserverLayout.test.ts tests/profileLessonsStatus.test.ts tests/boardTooLargeToast.test.ts tests/matchWordWordKeepOrder.test.ts tests/mediaPlayRejection.test.ts tests/chunkLoadRecovery.test.ts tests/htmlDocumentCache.test.ts"
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types --test tests/tablesModel.test.ts tests/visibleCatalogItems.test.ts tests/createStudentModalClassNames.test.ts tests/marathonsPaths.test.ts tests/marathonsJoin.test.ts tests/marathonsSettings.test.ts tests/marathonsGuards.test.ts tests/marathonLessonCopies.test.ts tests/tariffs.test.ts tests/createStudentUpgrade.test.ts tests/sentryTunnel.test.ts tests/reportClientError.test.ts tests/otelTraceparent.test.ts tests/resizeObserverLayout.test.ts tests/profileLessonsStatus.test.ts tests/boardTooLargeToast.test.ts tests/matchWordWordKeepOrder.test.ts tests/mediaPlayRejection.test.ts tests/chunkLoadRecovery.test.ts tests/htmlDocumentCache.test.ts tests/unscrambleFilledSlotWidth.test.ts tests/siteFirstLoad.test.ts tests/siteFirstLoadI18n.test.ts"
   },
   "dependencies": {
     "@chatscope/chat-ui-kit-react": "^2.1.1",

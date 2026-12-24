@@ -60,6 +60,15 @@ export const IconPen: TIcon = (props) => (
   </svg>
 );
 
+/** Holst highlighter — wide chisel tip, distinct from IconPen. */
+export const IconMarker: TIcon = (props) => (
+  <svg {...base} {...props}>
+    <path d="M8.2 16.8L16.6 5.4a1.8 1.8 0 012.6-.2l.6.5a1.8 1.8 0 01.2 2.6L11.4 19.6" />
+    <path d="M7.4 17.2l3.6 2.2-4.8 1.4.8-2.2.4-1.4z" />
+    <path d="M6 21h8" />
+  </svg>
+);
+
 export const IconLaser: TIcon = (props) => (
   <svg {...base} {...props}>
     <path d="M12 3v6" />

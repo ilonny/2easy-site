@@ -26,6 +26,8 @@ export const BOARD_GRID_APP_STATE: Record<string, unknown> = {
   currentItemStrokeColor: BOARD_DEFAULT_STROKE_COLOR,
   currentItemBackgroundColor: "transparent",
   currentItemFillStyle: "solid",
+  // Reloaded scenes start opaque so a saved Marker stroke cannot leave later ink translucent.
+  currentItemOpacity: 100,
 };
 
 export const mergeBoardEditorAppState = (

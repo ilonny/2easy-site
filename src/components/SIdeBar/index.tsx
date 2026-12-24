@@ -6,7 +6,7 @@ import Link from "next/link";
 import { HeaderMenuList } from "../HeaderMenuList";
 import { LanguageSwitcher } from "../LanguageSwitcher";
 import { TrialChip } from "../TrialChip";
-import { useOpenCreateLesson } from "../HeaderProfile";
+import { useOpenCreateLesson } from "../HeaderProfile/useOpenCreateLesson";
 import { T } from "@/i18n/T";
 import { TUserAccess, useTeacherPlan } from "@/app/subscription/helpers";
 import { schoolHomePath } from "@/app/school/lib/schoolTab";

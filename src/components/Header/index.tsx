@@ -1,6 +1,6 @@
 "use client";
 import Image from "next/image";
-import { HeaderProfile } from "../HeaderProfile";
+import dynamic from "next/dynamic";
 import { useContext, useEffect, useRef, useState } from "react";
 import { AuthContext } from "@/auth";
 import Link from "next/link";
@@ -17,6 +17,11 @@ import { BOARD_LESSON_PAGE_LEGACY_PATH_PREFIX, BOARD_LESSON_PAGE_PATH_PREFIX } f
 import { useUserAccess } from "@/app/subscription/helpers";
 import { isMarathonPublicPath } from "@/app/marathons/lib/paths";
 import { headerCtaClassName, headerGhostLinkClassName } from "./styles";
+
+const HeaderProfile = dynamic(
+  () => import("../HeaderProfile").then((mod) => mod.HeaderProfile),
+  { ssr: false },
+);
 
 const burgerBarClassName =
   "absolute left-0 h-[1.85px] w-[18.5px] rounded-full bg-brand-black transition-transform duration-300 ease-out-expo motion-reduce:transition-none";

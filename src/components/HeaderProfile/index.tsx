@@ -3,10 +3,10 @@ import { SubscribeCounter } from "@/subscribe/components";
 import { HeaderProfile as HeaderProfileShort } from "@/profile/components";
 import { Skeleton } from "@nextui-org/react";
 import { writeToLocalStorage } from "@/auth/utils";
-import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useContext } from "react";
+import { usePathname } from "next/navigation";
+import { useContext, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { AuthContext } from "@/auth";
-import { CreateLessonModalForm } from "@/app/lessons/components/CreateLessonModalForm";
 import { T } from "@/i18n/T";
 import Image from "next/image";
 import Link from "next/link";
@@ -14,24 +14,21 @@ import FireButtonIcon from "@/assets/icons/fire_button.svg";
 import { TUserAccess, useTeacherPlan } from "@/app/subscription/helpers";
 import { schoolHomePath } from "@/app/school/lib/schoolTab";
 import { headerCtaClassName } from "../Header/styles";
+import { useOpenCreateLesson } from "./useOpenCreateLesson";
+
+export { useOpenCreateLesson } from "./useOpenCreateLesson";
+
+const CreateLessonModalForm = dynamic(
+  () =>
+    import("@/app/lessons/components/CreateLessonModalForm").then(
+      (mod) => mod.CreateLessonModalForm,
+    ),
+  { ssr: false },
+);
 
 type TProps = {
   isStudent?: boolean;
   access?: TUserAccess;
-};
-
-export const useOpenCreateLesson = () => {
-  const { setCreateLessonModalIsVisible } = useContext(AuthContext);
-  const router = useRouter();
-
-  return useCallback(() => {
-    if (window.location.pathname.includes("lesson_plans")) {
-      setCreateLessonModalIsVisible(true);
-      return;
-    }
-    writeToLocalStorage("saved_lessons_tab", "userLessons");
-    router.push("/lesson_plans");
-  }, [router, setCreateLessonModalIsVisible]);
 };
 
 export const HeaderProfile = (props: TProps) => {
@@ -42,6 +39,11 @@ export const HeaderProfile = (props: TProps) => {
   const { schoolOnly } = useTeacherPlan();
   const pathname = usePathname();
   const renderGlobalCreateModal = !pathname?.startsWith("/school");
+  const [createModalReady, setCreateModalReady] = useState(false);
+
+  useEffect(() => {
+    if (createLessonModalIsVisible) setCreateModalReady(true);
+  }, [createLessonModalIsVisible]);
 
   return (
     <div className="flex min-w-0 flex-row items-center gap-3 max-[374px]:gap-2 md:gap-[15px] lg:gap-2">
@@ -92,7 +94,7 @@ export const HeaderProfile = (props: TProps) => {
       )}
       <div className="min-w-0">
         <HeaderProfileShort isStudent={isStudent} />
-        {renderGlobalCreateModal ? (
+        {renderGlobalCreateModal && createModalReady ? (
           <CreateLessonModalForm
             isVisible={createLessonModalIsVisible}
             onSuccess={() => {
