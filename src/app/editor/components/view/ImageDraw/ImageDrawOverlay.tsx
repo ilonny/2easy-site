@@ -372,65 +372,73 @@ export const ImageDrawOverlay = ({
   };
 
   return (
-    <div className="relative w-full">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt={alt} className={imgClass} draggable={false} />
-      <svg
-        ref={svgRef}
-        viewBox="0 0 1 1"
-        preserveAspectRatio="none"
-        className={`absolute inset-0 h-full w-full ${
-          canDraw && active ? "cursor-crosshair touch-none" : "pointer-events-none"
+    <div className="w-full">
+      <div className="relative w-full">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt={alt} className={imgClass} draggable={false} />
+        <svg
+          ref={svgRef}
+          viewBox="0 0 1 1"
+          preserveAspectRatio="none"
+          className={`absolute inset-0 h-full w-full ${
+            canDraw && active ? "cursor-crosshair touch-none" : "pointer-events-none"
+          }`}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+        >
+          {objects.map((object) => renderObject(object, box))}
+        </svg>
+      </div>
+      <div
+        className={`mt-3 flex items-center gap-3 ${
+          canDraw ? "justify-between" : "justify-end"
         }`}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
       >
-        {objects.map((object) => renderObject(object, box))}
-      </svg>
-      <button
-        type="button"
-        className="absolute bottom-5 right-5 z-[2] flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-sm font-bold text-[#3F28C6] shadow"
-        onPointerDown={(event) => event.stopPropagation()}
-        onClick={(event) => {
-          event.stopPropagation();
-          setZoomIndex(
-            Math.max(0, Math.min(zoomSources.length - 1, galleryIndex)),
-          );
-          setZoomed(true);
-        }}
-        aria-label="zoom"
-      >
-        ⤢
-      </button>
-      {canDraw && (
+        {canDraw && (
+          <button
+            type="button"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-sm font-bold text-[#3F28C6] shadow"
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation();
+              if (!active) {
+                setActive(true);
+                setToolbarOpen(true);
+                return;
+              }
+              if (!toolbarOpen) {
+                setToolbarOpen(true);
+                return;
+              }
+              setActive(false);
+              setToolbarOpen(false);
+            }}
+            aria-label="draw"
+          >
+            ✎
+          </button>
+        )}
         <button
           type="button"
-          className="absolute bottom-5 left-5 z-[2] flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-sm font-bold text-[#3F28C6] shadow"
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-sm font-bold text-[#3F28C6] shadow"
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => {
             event.stopPropagation();
-            if (!active) {
-              setActive(true);
-              setToolbarOpen(true);
-              return;
-            }
-            if (!toolbarOpen) {
-              setToolbarOpen(true);
-              return;
-            }
-            setActive(false);
-            setToolbarOpen(false);
+            setZoomIndex(
+              Math.max(0, Math.min(zoomSources.length - 1, galleryIndex)),
+            );
+            setZoomed(true);
           }}
-          aria-label="draw"
+          aria-label="zoom"
         >
-          ✎
+          ⤢
         </button>
-      )}
+      </div>
       {canDraw && active && toolbarOpen && !drawing && (
         <div
-          className="absolute bottom-16 left-5 z-[2] flex max-w-[min(calc(100%-2.5rem),420px)] flex-wrap items-center gap-1 rounded-xl bg-white/95 p-2 shadow"
+          className="mt-2 flex max-w-full flex-wrap items-center gap-1 rounded-xl bg-white p-2 shadow"
           onPointerDown={(event) => event.stopPropagation()}
         >
           {(

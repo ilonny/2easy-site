@@ -6,8 +6,8 @@
 
 ## Done
 
-- Pencil and zoom buttons sit further from image edges so they cover less of the picture.
-- Drawing toolbar keeps the same safe inset from the left edge.
+- Pencil and zoom buttons sit below the image with a gap, so they no longer cover picture content.
+- Drawing toolbar also opens below the image.
 
 ## Files changed
 
