@@ -75,6 +75,11 @@
   font-weight: 700;
 }
 
+.notStatedToggle {
+  display: flex;
+  align-items: center;
+}
+
 .answerBtnActive {
   box-shadow: 0 0 0 2px rgba(63, 40, 198, 0.35);
 }

@@ -20,7 +20,12 @@ import { AuthContext } from "@/auth";
 import { useExAnswer } from "@/app/editor/hooks/useExAnswer";
 import { getExerciseAnswerAccess } from "@/app/editor/helpers/exerciseAnswerAccess";
 import {
+  hydrateTrueFalseStudentValue,
+  isTrueFalseAllowNotStated,
   isTrueFalseSentenceValid,
+  normalizeTrueFalseAnswer,
+  trueFalseAnswersEqual,
+  TTrueFalseAnswer,
   TTrueFalseData,
   TTrueFalseSentence,
 } from "../../editor/TrueFalse/types";
@@ -29,8 +34,15 @@ import styles from "./styles.module.css";
 type TAnswerStatus = "correct" | "incorrect" | "neutral";
 type TAnswersMap = Record<
   string,
-  { value?: boolean; status?: TAnswerStatus }
+  { value?: TTrueFalseAnswer; status?: TAnswerStatus }
 >;
+
+const trueFalseChoiceLabel = (answer: unknown): string => {
+  const normalized = normalizeTrueFalseAnswer(answer);
+  if (normalized === true) return "True";
+  if (normalized === false) return "False";
+  return "Not stated";
+};
 
 const TrueFalseExViewImpl: FC<{
   data: TTrueFalseData;
@@ -46,12 +58,14 @@ const TrueFalseExViewImpl: FC<{
   const student_id = profile?.studentId;
   const ex_id = data?.id;
 
+  const allowNotStated = isTrueFalseAllowNotStated(data?.allowNotStated);
+
   const sentences = useMemo(
     () =>
       (data?.sentences || []).filter((s) =>
-        isTrueFalseSentenceValid(s),
+        isTrueFalseSentenceValid(s, allowNotStated),
       ) as TTrueFalseSentence[],
-    [data?.sentences],
+    [allowNotStated, data?.sentences],
   );
 
   const sentencesById = useMemo(() => {
@@ -121,7 +135,7 @@ const TrueFalseExViewImpl: FC<{
         const v = parsedRaw[k];
         if (v && typeof v === "object") {
           parsed[k] = {
-            value: typeof v.value === "boolean" ? v.value : undefined,
+            value: hydrateTrueFalseStudentValue(v.value),
             status: v.status,
           };
         }
@@ -201,14 +215,14 @@ const TrueFalseExViewImpl: FC<{
   }, [data.id]);
 
   const onChoose = useCallback(
-    (sentenceId: string, value: boolean) => {
+    (sentenceId: string, value: TTrueFalseAnswer) => {
       if (!canInteract) return;
       const sentence = sentencesById.get(sentenceId);
       if (!sentence) return;
       const current = answersRef.current?.[sentenceId];
       if (current?.status === "correct") return;
 
-      const ok = sentence.answer === value;
+      const ok = trueFalseAnswersEqual(sentence.answer, value);
       userEditedRef.current = true;
       answersRef.current = {
         ...answersRef.current,
@@ -231,16 +245,20 @@ const TrueFalseExViewImpl: FC<{
 
   const choiceClass = (
     sentenceId: string,
-    option: boolean,
+    option: TTrueFalseAnswer,
   ): string => {
     const selected = answersRef.current?.[sentenceId]?.value;
     const status = statusById?.[sentenceId] || "neutral";
-    const isSelected = selected === option;
+    const isSelected =
+      selected !== undefined && trueFalseAnswersEqual(selected, option);
     const teacherHint =
       isTeacher &&
       !isPresentationMode &&
       hoveredSentenceId === sentenceId &&
-      sentencesById.get(sentenceId)?.answer === option;
+      trueFalseAnswersEqual(
+        sentencesById.get(sentenceId)?.answer,
+        option,
+      );
 
     if (teacherHint)
       return `${styles.choiceBtn} ${styles.choiceHint} ${styles.choiceCorrect}`;
@@ -319,6 +337,16 @@ const TrueFalseExViewImpl: FC<{
                 >
                   False
                 </Button>
+                {allowNotStated && (
+                  <Button
+                    className={choiceClass(sentence.id, "not_stated")}
+                    variant="flat"
+                    isDisabled={!canInteract}
+                    onPress={() => onChoose(sentence.id, "not_stated")}
+                  >
+                    Not stated
+                  </Button>
+                )}
               </div>
             </div>
           );
@@ -338,7 +366,7 @@ const TrueFalseExViewImpl: FC<{
                 <div>
                   Correct:{" "}
                   <span className="font-semibold text-[#15803D]">
-                    {sentence.answer ? "True" : "False"}
+                    {trueFalseChoiceLabel(sentence.answer)}
                   </span>
                 </div>
               }

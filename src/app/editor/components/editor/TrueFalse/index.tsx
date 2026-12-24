@@ -4,7 +4,7 @@
 
 import { uuidv4 } from "@/app/editor/helpers";
 import { ImageUpload } from "@/components/ImageUpload";
-import { Button, Input } from "@nextui-org/react";
+import { Button, Checkbox, Input } from "@nextui-org/react";
 import { FC, useCallback, useEffect, useMemo, useState } from "react";
 import { TrueFalseExView } from "../../view/TrueFalseExView";
 import { useExData } from "../hooks/useExData";
@@ -13,7 +13,12 @@ import { TitleExInput } from "../TitleExInput";
 import GalleryIcon from "@/assets/icons/gallery.svg";
 import Image from "next/image";
 import {
+  isTrueFalseAllowNotStated,
+  isTrueFalseNotStated,
   isTrueFalseSentenceValid,
+  normalizeTrueFalseAnswer,
+  resetNotStatedAnswers,
+  TTrueFalseAnswer,
   TTrueFalseData,
   TTrueFalseSentence,
 } from "./types";
@@ -23,7 +28,10 @@ import i18n from "@/i18n/config";
 import { toast } from "react-toastify";
 import Close from "@/assets/icons/close.svg";
 
-function makeSentence(text = "", answer: boolean = true): TTrueFalseSentence {
+function makeSentence(
+  text = "",
+  answer: TTrueFalseAnswer = true,
+): TTrueFalseSentence {
   return {
     id: uuidv4(),
     text,
@@ -37,6 +45,7 @@ const defaultValuesStub: TTrueFalseData = {
   subtitle: "True or False?",
   description: "",
   images: [],
+  allowNotStated: false,
   sentences: [makeSentence()],
 };
 
@@ -60,23 +69,31 @@ export const TrueFalse: FC<TProps> = ({
 
   const initialData = useMemo(() => {
     if (defaultValues) {
+      const allowNotStated = isTrueFalseAllowNotStated(
+        defaultValues.allowNotStated,
+      );
       const sentences = Array.isArray(defaultValues.sentences)
         ? defaultValues.sentences.map((s: any) => ({
             id: s?.id || uuidv4(),
             text: String(s?.text || ""),
-            answer: typeof s?.answer === "boolean" ? s.answer : true,
+            answer: normalizeTrueFalseAnswer(s?.answer),
           }))
         : [makeSentence()];
+      const loadedSentences = sentences.length ? sentences : [makeSentence()];
       return {
         ...defaultValuesStub,
         ...defaultValues,
-        sentences: sentences.length ? sentences : [makeSentence()],
+        allowNotStated,
+        sentences: allowNotStated
+          ? loadedSentences
+          : resetNotStatedAnswers(loadedSentences),
       } as TTrueFalseData;
     }
     return defaultValuesStub;
   }, [defaultValues]);
 
-  const { data, changeData } = useExData<TTrueFalseData>(initialData);
+  const { data, changeData, setData } = useExData<TTrueFalseData>(initialData);
+  const allowNotStated = isTrueFalseAllowNotStated(data.allowNotStated);
 
   const [images, setImages] = useState<TTrueFalseData["images"]>(
     defaultValues?.images || [],
@@ -119,9 +136,24 @@ export const TrueFalse: FC<TProps> = ({
     [changeData, data.sentences],
   );
 
+  const onAllowNotStatedChange = useCallback(
+    (checked: boolean) => {
+      setData((prev) => ({
+        ...prev,
+        allowNotStated: checked,
+        sentences: checked
+          ? prev.sentences
+          : resetNotStatedAnswers(prev.sentences || []),
+      }));
+    },
+    [setData],
+  );
+
   const onSave = useCallback(() => {
     const list = data.sentences || [];
-    const invalid = list.filter((s) => !isTrueFalseSentenceValid(s));
+    const invalid = list.filter(
+      (s) => !isTrueFalseSentenceValid(s, allowNotStated),
+    );
     if (invalid.length) {
       const mark: Record<string, boolean> = {};
       invalid.forEach((s) => {
@@ -135,17 +167,24 @@ export const TrueFalse: FC<TProps> = ({
       );
       return;
     }
-    saveTrueFalseEx(data);
-  }, [data, saveTrueFalseEx]);
+    saveTrueFalseEx({
+      ...data,
+      allowNotStated,
+      sentences: allowNotStated
+        ? list
+        : resetNotStatedAnswers(list),
+    });
+  }, [allowNotStated, data, saveTrueFalseEx]);
 
   const previewData = useMemo(
     () => ({
       ...data,
+      allowNotStated,
       sentences: (data.sentences || []).filter((s) =>
-        isTrueFalseSentenceValid(s),
+        isTrueFalseSentenceValid(s, allowNotStated),
       ),
     }),
-    [data],
+    [allowNotStated, data],
   );
 
   return (
@@ -216,17 +255,44 @@ export const TrueFalse: FC<TProps> = ({
           />
         </div>
         <div className={styles.hint}>
-          <T
-            k="editor.trueFalseHowHint"
-            defaultText="Ученик прочитает предложение и выберет True или False."
-          />
+          {allowNotStated ? (
+            <T
+              k="editor.trueFalseHowHintNotStated"
+              defaultText="Ученик прочитает предложение и выберет True, False или Not stated."
+            />
+          ) : (
+            <T
+              k="editor.trueFalseHowHint"
+              defaultText="Ученик прочитает предложение и выберет True или False."
+            />
+          )}
         </div>
         <div className={styles.howto}>
-          <T
-            k="editor.trueFalseHowSteps"
-            defaultText="1) Введите предложение. 2) Отметьте правильный ответ — True или False. 3) При необходимости добавьте ещё предложения."
-          />
+          {allowNotStated ? (
+            <T
+              k="editor.trueFalseHowStepsNotStated"
+              defaultText="1) Введите предложение. 2) Отметьте правильный ответ — True, False или Not stated. 3) При необходимости добавьте ещё предложения."
+            />
+          ) : (
+            <T
+              k="editor.trueFalseHowSteps"
+              defaultText="1) Введите предложение. 2) Отметьте правильный ответ — True или False. 3) При необходимости добавьте ещё предложения."
+            />
+          )}
         </div>
+      </div>
+
+      <div className="h-4" />
+      <div className={styles.notStatedToggle}>
+        <Checkbox
+          isSelected={allowNotStated}
+          onValueChange={onAllowNotStatedChange}
+        >
+          <T
+            k="editor.trueFalseAllowNotStated"
+            defaultText='Добавить опцию "Not stated"'
+          />
+        </Checkbox>
       </div>
 
       <div className="h-4" />
@@ -289,10 +355,20 @@ export const TrueFalse: FC<TProps> = ({
                 </span>
                 <Button
                   size="sm"
-                  color={sentence.answer === true ? "primary" : "default"}
-                  variant={sentence.answer === true ? "solid" : "bordered"}
+                  color={
+                    normalizeTrueFalseAnswer(sentence.answer) === true
+                      ? "primary"
+                      : "default"
+                  }
+                  variant={
+                    normalizeTrueFalseAnswer(sentence.answer) === true
+                      ? "solid"
+                      : "bordered"
+                  }
                   className={`${styles.answerBtn} ${
-                    sentence.answer === true ? styles.answerBtnActive : ""
+                    normalizeTrueFalseAnswer(sentence.answer) === true
+                      ? styles.answerBtnActive
+                      : ""
                   }`}
                   onPress={() =>
                     updateSentence(sentence.id, { answer: true })
@@ -302,10 +378,20 @@ export const TrueFalse: FC<TProps> = ({
                 </Button>
                 <Button
                   size="sm"
-                  color={sentence.answer === false ? "primary" : "default"}
-                  variant={sentence.answer === false ? "solid" : "bordered"}
+                  color={
+                    normalizeTrueFalseAnswer(sentence.answer) === false
+                      ? "primary"
+                      : "default"
+                  }
+                  variant={
+                    normalizeTrueFalseAnswer(sentence.answer) === false
+                      ? "solid"
+                      : "bordered"
+                  }
                   className={`${styles.answerBtn} ${
-                    sentence.answer === false ? styles.answerBtnActive : ""
+                    normalizeTrueFalseAnswer(sentence.answer) === false
+                      ? styles.answerBtnActive
+                      : ""
                   }`}
                   onPress={() =>
                     updateSentence(sentence.id, { answer: false })
@@ -313,6 +399,31 @@ export const TrueFalse: FC<TProps> = ({
                 >
                   False
                 </Button>
+                {allowNotStated && (
+                  <Button
+                    size="sm"
+                    color={
+                      isTrueFalseNotStated(sentence.answer)
+                        ? "primary"
+                        : "default"
+                    }
+                    variant={
+                      isTrueFalseNotStated(sentence.answer)
+                        ? "solid"
+                        : "bordered"
+                    }
+                    className={`${styles.answerBtn} ${
+                      isTrueFalseNotStated(sentence.answer)
+                        ? styles.answerBtnActive
+                        : ""
+                    }`}
+                    onPress={() =>
+                      updateSentence(sentence.id, { answer: "not_stated" })
+                    }
+                  >
+                    <T k="editor.trueFalseNotStated" defaultText="Not stated" />
+                  </Button>
+                )}
               </div>
             </div>
           );

@@ -5,7 +5,11 @@ import { useEditorLessonId } from "@/app/editor/hooks/useEditorLessonId";
 import { EditorContext } from "@/app/editor/context";
 import { postExerciseCreate } from "@/app/editor/helpers/postExerciseCreate";
 import { useCallback, useContext, useState } from "react";
-import { TTrueFalseData } from "../TrueFalse/types";
+import {
+  isTrueFalseAllowNotStated,
+  toStoredTrueFalseAnswer,
+  TTrueFalseData,
+} from "../TrueFalse/types";
 import { useUploadImage } from "@/hooks/useUploadImage";
 import {
   filterImagesToUpload,
@@ -56,7 +60,14 @@ export const useUploadTrueFalseEx = (
               subtitle: data.subtitle,
               description: data.description,
               images: persistedImages,
-              sentences: data.sentences,
+              allowNotStated: isTrueFalseAllowNotStated(data.allowNotStated),
+              sentences: (data.sentences || []).map((s) => ({
+                ...s,
+                answer: toStoredTrueFalseAnswer(
+                  s.answer,
+                  isTrueFalseAllowNotStated(data.allowNotStated),
+                ),
+              })),
             }),
             sortIndex:
               data.sortIndex === 0 ? 0 : data.sortIndex || lastSortIndex || 0,
