@@ -391,7 +391,7 @@ export const ImageDrawOverlay = ({
       </svg>
       <button
         type="button"
-        className="absolute bottom-2 right-2 z-[2] flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-sm font-bold text-[#3F28C6] shadow"
+        className="absolute bottom-5 right-5 z-[2] flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-sm font-bold text-[#3F28C6] shadow"
         onPointerDown={(event) => event.stopPropagation()}
         onClick={(event) => {
           event.stopPropagation();
@@ -407,7 +407,7 @@ export const ImageDrawOverlay = ({
       {canDraw && (
         <button
           type="button"
-          className="absolute bottom-2 left-2 z-[2] flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-sm font-bold text-[#3F28C6] shadow"
+          className="absolute bottom-5 left-5 z-[2] flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-sm font-bold text-[#3F28C6] shadow"
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => {
             event.stopPropagation();
@@ -430,7 +430,7 @@ export const ImageDrawOverlay = ({
       )}
       {canDraw && active && toolbarOpen && !drawing && (
         <div
-          className="absolute bottom-12 left-2 z-[2] flex max-w-[min(100%,420px)] flex-wrap items-center gap-1 rounded-xl bg-white/95 p-2 shadow"
+          className="absolute bottom-16 left-5 z-[2] flex max-w-[min(calc(100%-2.5rem),420px)] flex-wrap items-center gap-1 rounded-xl bg-white/95 p-2 shadow"
           onPointerDown={(event) => event.stopPropagation()}
         >
           {(
