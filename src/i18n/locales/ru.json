@@ -1092,15 +1092,6 @@
     "moreInteresting": "– там много интересного"
   },
   "body": {
-    "pmTransferHint": "Псс... перенесём ваши материалы с ProgressMe/Edvibe к нам",
-    "pmTransferTitle": "Перенесём материалы из ProgressMe и Edvibe",
-    "pmTransferLead": "Это можно сделать в разделе Lesson plans. Нажмите «Действия».",
-    "pmTransferLesson": "Отдельные уроки — «Создать урок», затем «Импортировать архив».",
-    "pmTransferCourse": "Целый учебник — «Создать курс», затем «Импортировать архив».",
-    "pmTransferHelp": "Подробная инструкция доступна по кнопке «?» на странице создания.",
-    "pmTransferOpen": "Открыть Lesson plans",
-    "prizeWheelHint": "Раздаем подарки, просто покрути колесо",
-    "prizeWheelSpin": "Крутить",
     "shareOpinion": "Поделитесь мнением",
     "shareOpinionModal": "Поделитесь вашим мнением"
   },
